@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>MediaWall 管理后台</title>
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--ink:#172033;--muted:#6b7688;--line:#e5eaf2;--accent:#2563eb;--soft:#eaf1ff;--ok:#10b981;--warn:#f59e0b;--bad:#ef4444;--r:12px}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:"Microsoft YaHei","PingFang SC",Arial,sans-serif;font-size:13px}
+button,input,select{font-family:inherit}button{cursor:pointer}
+header{height:60px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 24px;gap:12px}
+.logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,#2563eb,#06b6d4);color:#fff;display:grid;place-items:center;font-weight:800;font-size:13px}
+header b{font-size:16px}header small{color:var(--muted);margin-left:10px}
+.live{margin-left:auto;color:var(--muted);font-size:12px}
+.live i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);margin-right:6px}
+.layout{display:grid;grid-template-columns:190px minmax(0,1fr);gap:16px;max-width:1500px;margin:18px auto;padding:0 18px}
+nav{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:12px;height:max-content;position:sticky;top:16px}
+nav button{width:100%;border:0;background:transparent;text-align:left;padding:10px 12px;border-radius:8px;color:#4a586c;font-weight:600;margin-bottom:3px}
+nav button.on{background:var(--soft);color:var(--accent)}
+nav button:hover{background:#f6f8fc}
+nav .foot{border-top:1px solid var(--line);margin-top:14px;padding:12px 10px 2px;color:var(--muted);font-size:11px}
+main{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:22px;min-height:600px}
+.panel{display:none}.panel.on{display:block}
+h2{font-size:17px;margin:0}h3{font-size:14px;margin:0 0 10px}
+.sub{color:var(--muted);font-size:12px;margin:5px 0 0}
+.head{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;gap:12px}
+.btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 13px;font-size:12px;font-weight:600;color:var(--ink)}
+.btn:hover{border-color:#b9cbf5}.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.danger{color:var(--bad);border-color:#fecaca}.btn.sm{padding:5px 9px;font-size:11px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px}
+.stat{border:1px solid var(--line);border-radius:var(--r);padding:15px 17px}
+.stat label{color:var(--muted);font-size:12px}.stat b{display:block;font-size:25px;margin:5px 0 2px}
+.stat span{font-size:11px;color:var(--ok)}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{text-align:left;background:#f7f9fc;color:var(--muted);font-weight:600;padding:10px;border-bottom:1px solid var(--line)}
+td{padding:11px 10px;border-bottom:1px solid var(--line)}
+tr.sel td{background:var(--soft)}
+.code{font-family:Consolas,monospace;font-weight:700;color:#1e3a8a}
+.status{display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border-radius:999px;background:#e8f8f1;color:#047857;font-size:11px;font-weight:700}
+.status:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.status.off{background:#f1f3f6;color:#7c8798}.status.wait{background:#fff5e6;color:#b45309}.status.bad{background:#feecec;color:#b91c1c}
+.toolbar{display:flex;gap:9px;margin-bottom:14px;align-items:center;flex-wrap:wrap}
+input,select{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:#fff;color:var(--ink);font-size:12px}
+input[type=checkbox]{width:auto}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:13px}
+.asset{border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.thumb{height:104px;position:relative;background:linear-gradient(120deg,#1a0b2e,#3b1d63 50%,#6d28d9)}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.thumb.a{background:linear-gradient(120deg,#0f2027,#2c5364)}.thumb.b{background:linear-gradient(120deg,#052e2b,#0f766e)}.thumb.c{background:linear-gradient(120deg,#1a0b2e,#6d28d9)}
+.tag{position:absolute;left:9px;top:9px;background:rgba(255,255,255,.92);border-radius:5px;padding:3px 7px;font-size:10px;font-weight:800;color:#1e3a8a;z-index:2}
+.asset .body{padding:11px 12px 8px}.asset .body b{display:block;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.asset .body small{color:var(--muted);font-size:11px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.asset .ops{display:flex;gap:6px;padding:0 12px 11px}.asset .ops .btn{flex:1}
+.note{background:#f8faff;border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;padding:11px 14px;color:#5a6678;font-size:12px;margin-top:16px}
+.tl-item{display:grid;grid-template-columns:26px 1fr 90px 100px 90px 60px;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.no{width:24px;height:24px;border-radius:6px;background:#f1f4f9;display:grid;place-items:center;font-size:11px;color:var(--muted);font-weight:700}
+.pl-layout{display:grid;grid-template-columns:210px minmax(0,1fr);gap:16px;align-items:start}
+.pl-list{border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.pl-list-title{background:#f7f9fc;padding:10px 12px;font-size:12px;font-weight:700;color:var(--muted);border-bottom:1px solid var(--line)}
+.pl-item{padding:11px 12px;border-bottom:1px solid var(--line);cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:6px}
+.pl-item:last-child{border-bottom:0}
+.pl-item:hover{background:#fafcff}
+.pl-item.on{background:var(--soft);color:var(--accent)}
+.pl-item b{font-size:12px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl-item small{font-size:10px;color:var(--muted)}
+.pl-item button{border:0;background:transparent;color:var(--bad);font-size:11px;padding:2px}
+.tl-head,.tl-item{display:grid;grid-template-columns:30px minmax(140px,1fr) 86px 100px 100px 100px 62px 62px 54px;gap:8px;align-items:center}
+.tl-head{padding:9px 0;border-bottom:1px solid var(--line);color:var(--muted);font-size:11px;font-weight:700}
+.tl-item select{width:100%;padding:6px 5px;font-size:11px}
+.tl-item b{font-size:12px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:1200px){.pl-layout{grid-template-columns:1fr}.tl-head,.tl-item{grid-template-columns:30px minmax(120px,1fr) 80px 90px 90px 90px 56px 56px 50px}}
+.chips{display:flex;gap:7px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 11px;font-size:11px;color:var(--muted);font-family:Consolas,monospace}
+.chip.on{background:var(--soft);border-color:var(--accent);color:var(--accent);font-weight:700}
+.field{margin-bottom:14px}.field label{display:block;font-weight:700;font-size:12px;margin-bottom:6px}
+.field input,.field select{width:100%}
+.mask{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;place-items:center;z-index:80;padding:20px}
+.mask.show{display:grid}
+.modal{width:min(860px,100%);max-height:86vh;background:#fff;border-radius:14px;box-shadow:0 24px 60px rgba(10,20,45,.3);display:flex;flex-direction:column;overflow:hidden}
+.modal-head{padding:17px 20px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+.modal-head h3{margin:0;font-size:16px}
+.modal-body{padding:16px 20px;overflow:auto}
+.modal-foot{padding:14px 20px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;background:#fafbfe}
+.picker-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.pick{border:2px solid var(--line);border-radius:10px;overflow:hidden;cursor:pointer;position:relative;background:#fff}
+.pick:hover{border-color:#b9cbf5}
+.pick.on{border-color:var(--accent);box-shadow:0 0 0 3px var(--soft)}
+.pick .thumb{height:92px}
+.pick .thumb img{width:100%;height:100%;object-fit:cover}
+.pick .body{padding:9px 10px}
+.pick .body b{display:block;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pick .body small{color:var(--muted);font-size:11px}
+.pick .check{position:absolute;right:8px;top:8px;width:20px;height:20px;border-radius:50%;background:rgba(255,255,255,.92);border:2px solid var(--line);display:grid;place-items:center;font-size:12px;color:transparent;z-index:3}
+.pick.on .check{background:var(--accent);border-color:var(--accent);color:#fff}
+.mode-tabs{display:inline-flex;background:#f1f4f9;padding:3px;border-radius:9px;gap:3px}
+.mode-tabs button{border:0;background:transparent;padding:8px 16px;border-radius:7px;font-size:12px;font-weight:600;color:var(--muted)}
+.mode-tabs button.on{background:#fff;color:var(--accent);box-shadow:0 2px 6px rgba(30,60,120,.1)}
+.tpl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:9px;margin:8px 0 16px}
+.tpl-card{border:2px solid var(--line);border-radius:9px;padding:7px;background:#fff;cursor:pointer;text-align:center}
+.tpl-card:hover{border-color:#b9cbf5}
+.tpl-card.on{border-color:var(--accent);background:var(--soft)}
+.tpl-preview{position:relative;width:100%;aspect-ratio:19/9;background:#0f172a;border-radius:4px;overflow:hidden}
+.tpl-preview i{position:absolute;background:#3b82f6;border:1px solid #0f172a;box-sizing:border-box;display:block}
+.tpl-card b{display:block;font-size:11px;margin-top:6px;color:var(--ink)}
+.tpl-card small{display:block;font-size:10px;color:var(--muted)}
+.tpl-card.mine{background:#f8fafc;border-style:dashed}
+.tpl-del{position:absolute;top:3px;right:3px;width:16px;height:16px;border:0;border-radius:50%;background:rgba(15,23,42,.65);color:#fff;font-size:10px;line-height:16px;cursor:pointer;padding:0;z-index:2}
+.tpl-del:hover{background:#dc2626}
+.tpl-card{position:relative}
+.tpl-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:2px}
+@keyframes tk-scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@keyframes tk-up{from{transform:translateY(0)}to{transform:translateY(-250%)}}
+.field textarea{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:13px}
+.canvas-wrap{background:#f7f9fc;border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:14px}
+.screen-canvas{position:relative;width:100%;aspect-ratio:19/9;background:#0b1220;border-radius:6px;overflow:hidden;user-select:none}
+.canvas-win{position:absolute;background:rgba(37,99,235,.28);border:2px solid #60a5fa;box-sizing:border-box;display:flex;align-items:center;justify-content:center;cursor:move;color:#fff;font-size:12px;font-weight:700;overflow:hidden}
+.canvas-win.sel{border-color:#fbbf24;background:rgba(59,130,246,.42)}
+.canvas-win.colliding{border-color:#ef4444;background:rgba(239,68,68,.42);box-shadow:0 0 0 2px rgba(239,68,68,.35)}
+.canvas-win .bd-frame{position:absolute;inset:0;pointer-events:none;z-index:1;box-sizing:border-box}
+.canvas-win .wlabel{position:relative;z-index:2;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:5px;font-size:10px;pointer-events:none;white-space:nowrap}
+.canvas-win .wresize{position:absolute;right:0;bottom:0;width:14px;height:14px;cursor:nwse-resize;background:#fbbf24;clip-path:polygon(100% 0,100% 100%,0 100%)}
+.win-card{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:12px;background:#fcfdff}
+.win-card-head{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.win-card-head b{font-size:13px}
+.win-geom{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px;font-size:11px;color:var(--muted)}
+.win-geom label{display:flex;align-items:center;gap:4px}
+.ratio-edit{display:flex;align-items:center;gap:4px;background:#eef4ff;border:1px solid #c7d8fb;color:#1e40af;border-radius:6px;padding:2px 8px;font-weight:700}
+.ratio-edit input{width:64px;padding:3px 5px;font-size:11px;font-weight:700;border:1px solid #c7d8fb;border-radius:4px;background:#fff;color:#1e40af;text-align:center}
+.ratio-area{font-weight:500;opacity:.8;white-space:nowrap}
+.win-geom input{width:62px;padding:5px 6px;font-size:11px}
+.win-items .tl-head,.win-items .tl-item{grid-template-columns:26px minmax(110px,1fr) 76px 90px 90px 90px 56px 56px 48px;gap:6px;font-size:11px}
+.snap-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px}
+.snap-card{border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:#fff}
+.snap-head{display:flex;justify-content:space-between;align-items:center;padding:10px 13px;border-bottom:1px solid var(--line)}
+.snap-head b{font-size:13px}.snap-head .code{font-size:11px;margin-left:6px}
+.snap-stage{position:relative;width:100%;background:#0b1220;overflow:hidden}
+.snap-bg{position:absolute;inset:0;z-index:0;background:#0b1220}
+.snap-bg img{width:100%;height:100%;object-fit:cover;display:block}
+.snap-win{position:absolute;z-index:1;overflow:hidden;background:#172033}
+.snap-win img{width:100%;height:100%;object-fit:cover;display:block}
+.snap-win-empty{width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:4px;text-align:center;color:#cbd5e1;font-size:11px;background:linear-gradient(120deg,#1e293b,#334155)}
+.snap-frame{position:absolute;z-index:2;pointer-events:none;box-sizing:border-box}
+.snap-urgent{position:absolute;right:8px;top:8px;z-index:5;background:#dc2626;color:#fff;font-size:10px;font-weight:800;padding:3px 8px;border-radius:5px}
+.snap-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 13px;font-size:11px;color:var(--muted)}
+#toast{position:fixed;right:22px;bottom:22px;background:#111827;color:#fff;padding:12px 17px;border-radius:10px;z-index:90;opacity:0;transform:translateY(10px);transition:.25s;pointer-events:none;font-size:12px}
+#toast.show{opacity:1;transform:none}
+@media(max-width:1000px){.stats{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:150px 1fr}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">MW</div><b>MediaWall 管理后台</b><small>设备码管理 + 后台推送 + 排期运维</small>
+  <div style="margin-left:auto;display:flex;align-items:center;gap:12px">
+    <a href="/mobile" target="_blank" class="btn sm" title="手机端管理页">手机端</a>
+    <div class="live" style="margin-left:0"><i></i>服务运行中</div>
+    <span id="tenantBadge" style="display:none;font-size:11px;font-weight:700;color:var(--accent);background:var(--soft);padding:4px 10px;border-radius:20px"></span>
+    <span id="curUser" style="font-size:12px;color:var(--muted)"></span>
+    <button class="btn sm" id="logoutBtn" onclick="doLogout()" style="display:none">退出</button>
+  </div>
+</header>
+<div class="layout">
+  <nav>
+    <button class="on" data-p="dash">总览</button>
+    <button data-p="devices">设备管理</button>
+    <button data-p="assets">素材库</button>
+    <button data-p="playlists">节目编排</button>
+    <button data-p="push">推送管理</button>
+    <button data-p="schedules">定时排期</button>
+    <button data-p="sync">同步联动</button>
+    <button data-p="playlogs">播放记录</button>
+    <button data-p="liveview">实时画面</button>
+    <button data-p="users">用户与审核</button>
+    <button data-p="tenants" id="navTenants">账号类型</button>
+    <button data-p="settings">系统设置</button>
+    <div class="foot">本地服务 · 数据保存在<br/>app/data/store.json</div>
+  </nav>
+  <main>
+    <!-- dash -->
+    <div class="panel on" id="dash">
+      <div class="head"><div><h2>运营总览</h2><p class="sub">实时读取本地服务状态</p></div><button class="btn" onclick="load()">刷新</button></div>
+      <div class="stats">
+        <div class="stat"><label>设备总数</label><b id="s1">0</b><span>在线 <em id="s1b">0</em> 台</span></div>
+        <div class="stat"><label>素材总数</label><b id="s2">0</b><span>支持图/视频/链接</span></div>
+        <div class="stat"><label>节目数量</label><b id="s3">0</b><span>多版本递增</span></div>
+        <div class="stat"><label>推送任务</label><b id="s4">0</b><span>可查看回执</span></div>
+      </div>
+      <h3>快速开始</h3>
+      <div class="note">1) 打开大屏页 <code>/screen?code=MW-7K3P-9Q2M</code> 查看播放；2) 在「设备管理」勾选设备；3) 在「节目编排」调整素材顺序并保存；4) 在「推送管理」点击下发，观察大屏实时切换。</div>
+      <h3 style="margin-top:20px">最近推送</h3>
+      <table><thead><tr><th>命令ID</th><th>节目</th><th>目标</th><th>优先级</th><th>状态</th><th>时间</th></tr></thead><tbody id="dashTasks"></tbody></table>
+    </div>
+
+    <!-- devices -->
+    <div class="panel" id="devices">
+      <div class="head"><div><h2>设备管理</h2><p class="sub">每台设备由唯一设备码标识，勾选后可推送</p></div><div><button class="btn" id="btnAddDev" onclick="createDevice()">+ 新增设备</button> <button class="btn primary" onclick="go('push')">推送到选中设备</button></div></div>
+      <div class="toolbar"><input id="devSearch" placeholder="搜索设备码 / 名称" oninput="renderDevices()"/><select id="devGroupFilter" onchange="renderDevices()" style="min-width:140px"><option value="">全部分组</option></select><button class="btn sm" onclick="selectGroupDevices()">选中筛选结果</button><span id="selHint" style="color:var(--muted)"></span></div>
+      <table><thead><tr><th>设备码</th><th>名称</th><th>分组</th><th>屏幕参数</th><th>状态</th><th>当前节目</th><th>最近心跳</th><th>操作</th></tr></thead><tbody id="devBody"></tbody></table>
+      <div class="note">新设备首次打开 <code>/screen</code> 会自动申领设备码并进入「待绑定」状态；在列表中点击「绑定」即可下发节目。按分组筛选后可一键全选，方便整组推送或排期。</div>
+    </div>
+
+    <!-- assets -->
+    <div class="panel" id="assets">
+      <div class="head"><div><h2>素材库</h2><p class="sub">图片、视频、视频链接、直播源、文字跑马灯、天气时钟、网页、数据源统一管理</p></div><div id="assetAddBtns"><button class="btn" data-at="IMAGE,VIDEO_FILE" onclick="document.getElementById('fileInput').click()">+ 上传本地文件</button> <button class="btn" data-at="VIDEO_LINK" onclick="addLink()">+ 视频链接</button> <button class="btn" data-at="LIVE_SOURCE" onclick="openLive()">+ 直播源</button> <button class="btn" data-at="TICKER" onclick="openTicker()">+ 跑马灯</button> <button class="btn" data-at="WEATHER_CLOCK" onclick="openWidget()">+ 天气时钟</button> <button class="btn" data-at="WEB_PAGE" onclick="openWeb()">+ 网页素材</button> <button class="btn" data-at="DATA_SOURCE" onclick="openDataSource()">+ 数据源</button></div></div>
+      <input type="file" id="fileInput" hidden accept="image/*,video/*" onchange="uploadFile(event)"/>
+      <div class="toolbar">
+        <input id="assetSearch" placeholder="搜索素材名称 / 标签" oninput="renderAssets()" style="min-width:220px"/>
+        <select id="assetFolder" onchange="renderAssets()" style="min-width:140px"><option value="">全部文件夹</option></select>
+        <select id="assetStatus" onchange="renderAssets()" style="min-width:130px"><option value="">全部状态</option><option value="active">有效期内</option><option value="expired">已过期</option></select>
+        <span id="assetStat" style="color:var(--muted);margin-left:auto"></span>
+      </div>
+      <div class="grid" id="assetGrid"></div>
+      <div class="note">图片上传前自动压缩（最长边 1920px、JPEG 0.85）；素材可设文件夹、标签与有效期，过期后自动从节目下发中下线。视频保存到 <code>app/uploads</code>，支持 Range 拖动播放。</div>
+    </div>
+
+    <!-- playlists -->
+    <div class="panel" id="playlists">
+      <div class="head"><div><h2>节目编排</h2><p class="sub">可创建多个节目；保存后版本 +1，在「推送管理」选择任意节目下发</p></div><div><button class="btn" onclick="newPlaylist()">+ 新建节目</button> <button class="btn primary" onclick="savePlaylist()">保存节目</button></div></div>
+      <div class="pl-layout">
+        <div class="pl-list">
+          <div class="pl-list-title">节目列表</div>
+          <div id="plList"></div>
+        </div>
+        <div class="pl-editor">
+          <div class="field" style="max-width:420px"><label>节目名称</label><input id="plName" type="text" /></div>
+          <div class="field"><label>画面设置（分辨率 / 横竖屏）</label><div id="plScreenInfo" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span id="plScreenText" style="color:var(--muted);font-size:12px"></span><button class="btn sm" onclick="editPlScreen()">修改画面设置</button></div></div>
+          <div class="field"><label>节目背景（使用素材库资源，铺在画面底层）</label>
+            <div id="bgInfo" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"></div>
+            <div id="bgCtrl" style="display:none;align-items:center;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:12px">
+              <span>填充：<select id="bgFit" onchange="setBgCfg()" style="width:auto;padding:4px 8px"><option value="cover">铺满裁切</option><option value="contain">完整显示</option><option value="stretch">拉伸</option></select></span>
+              <span>模糊：<input id="bgBlur" type="range" min="0" max="30" value="0" oninput="setBgCfg()" style="width:90px"/> <b id="bgBlurVal">0</b>px</span>
+              <span>暗度：<input id="bgDim" type="range" min="0" max="80" value="0" oninput="setBgCfg()" style="width:90px"/> <b id="bgDimVal">0</b>%</span>
+            </div>
+            <div style="color:var(--muted);font-size:11px;margin-top:6px">背景铺在画面底层，并作为窗口媒体的模糊底；若窗口完全铺满且媒体均为铺满裁切，可将媒体填充改为「完整显示」或留白以露出背景。</div>
+          </div>
+          <div class="field"><label>布局模式</label><div class="mode-tabs"><button id="modeSingle" onclick="setMode('single')">单屏全屏</button><button id="modeMulti" onclick="setMode('multi')">多窗口分屏</button></div></div>
+
+          <div id="singleEditor">
+            <div class="head" style="margin:6px 0 8px"><h3>播放顺序与媒体属性</h3><button class="btn sm" onclick="addItem()">+ 添加素材</button></div>
+            <div class="tl-head"><span>序号</span><span>媒体</span><span>停留时长</span><span>切换效果</span><span>填充方式</span><span>画面比例</span><span>静音</span><span>背景</span><span>操作</span></div>
+            <div id="timeline"></div>
+          </div>
+
+          <div id="multiEditor" style="display:none">
+            <div class="tpl-head"><label style="font-size:12px;font-weight:700">布局模板</label><button class="btn sm" onclick="saveMyTemplate()">☆ 保存当前为常用模板</button></div>
+            <div class="tpl-grid" id="tplGrid"></div>
+            <div class="head" style="margin:6px 0 8px"><h3>窗口布局预览（拖动可移动，拖右下角可缩放）</h3><button class="btn sm" onclick="addWindow()">+ 新增窗口</button></div>
+            <div class="canvas-wrap"><div class="screen-canvas" id="screenCanvas"></div></div>
+            <div id="windowList"></div>
+          </div>
+        </div>
+      </div>
+      <div class="note"><b>字段说明：</b>「停留时长」= 图片/链接展示秒数，视频也可设上限；「切换效果」= 淡入淡出 / 滑动 / 直接切换；「填充方式」= 完整显示（留黑边）/ 铺满裁切 / 拉伸变形；「画面比例」= 按指定比例显示，可选自动、19:9、16:9、4:3、1:1、9:16；「静音」仅对视频生效；「背景」= 媒体周围是否使用模糊背景。</div>
+    </div>
+
+    <!-- push -->
+    <div class="panel" id="push">
+      <div class="head"><div><h2>推送管理</h2><p class="sub">命令通过 SSE 实时下发到设备，30 秒无回执可重试</p></div></div>
+      <div class="field" style="max-width:420px"><label>选择节目</label><select id="pushPlaylist"></select></div>
+      <div class="field"><label>按分组快捷选择</label><div class="chips" id="groupChips"></div></div>
+      <div class="field"><label>目标设备（点击切换）</label><div class="chips" id="targetChips"></div></div>
+      <div class="field"><label>优先级</label><select id="pushPrio" style="max-width:260px"><option>普通</option><option>定时</option><option>插播</option></select></div>
+      <div class="field" id="urgentBox" style="display:none;max-width:720px"><label>插播内容（全屏覆盖，结束后自动恢复原节目，不改动原节目）</label>
+        <div style="display:flex;gap:9px;flex-wrap:wrap;align-items:center">
+          <select id="urgentKind" onchange="onUrgentKind()" style="width:auto"><option value="text">文字通知</option><option value="asset">单个素材</option><option value="playlist">整个节目</option></select>
+          <input id="urgentText" type="text" placeholder="例如：临时闭店通知" value="临时闭店通知" style="flex:1;min-width:220px"/>
+          <select id="urgentAsset" style="display:none;flex:1;min-width:220px"></select>
+          <select id="urgentPlaylist" style="display:none;flex:1;min-width:220px"></select>
+          <span style="color:var(--muted);font-size:12px">时长</span><input id="urgentSeconds" type="number" min="1" max="600" value="15" style="width:78px"/><span style="color:var(--muted);font-size:12px">秒</span>
+        </div>
+      </div>
+      <div class="field" style="max-width:340px"><label>手动推送覆盖定时排期（分钟，0 = 立即交还排期）</label><input id="pushOverride" type="number" min="0" max="1440" value="60"/></div>
+      <button class="btn primary" id="pushSubmitBtn" onclick="doPush()">确认推送</button>
+      <button class="btn danger" onclick="stopUrgent()">立即结束插播</button>
+      <h3 style="margin-top:24px">任务历史</h3>
+      <table><thead><tr><th>命令ID</th><th>节目</th><th>目标</th><th>优先级</th><th>状态</th><th>下发时间</th></tr></thead><tbody id="taskBody"></tbody></table>
+    </div>
+
+    <!-- schedules -->
+    <div class="panel" id="schedules">
+      <div class="head"><div><h2>定时排期</h2><p class="sub">按时间段 / 星期 / 生效日期自动切换节目，无需人工每天推送；每 10 秒求值一次</p></div><div><button class="btn primary" onclick="openSchModal()">+ 新增排期</button> <button class="btn" onclick="load()">刷新</button></div></div>
+      <div class="note" style="margin-top:0">优先级数字越大越优先；同一时刻多条命中时只执行最高优先级。手动推送会在设定分钟内覆盖排期，到期后自动交还；排期结束后设备恢复其「排期兜底节目」（可在设备设置中指定，默认第一个节目）。</div>
+      <h3 style="margin-top:18px">排期规则</h3>
+      <table><thead><tr><th>名称</th><th>节目</th><th>生效时段</th><th>星期</th><th>生效日期</th><th>目标</th><th>优先级</th><th>状态</th><th>操作</th></tr></thead><tbody id="schBody"></tbody></table>
+      <h3 style="margin-top:22px">各设备当前排期状态</h3>
+      <table><thead><tr><th>设备码</th><th>名称</th><th>分组</th><th>当前节目</th><th>排期接管</th><th>手动覆盖至</th><th>兜底节目</th></tr></thead><tbody id="schDevBody"></tbody></table>
+    </div>
+
+    <!-- playlogs -->
+    <div class="panel" id="playlogs">
+      <div class="head"><div><h2>播放记录（播出证明）</h2><p class="sub">记录每条媒体在各设备的实际播放起止时间与时长</p></div><div><button class="btn" onclick="loadPlaylogs()">刷新</button> <button class="btn primary" onclick="exportPlaylogs()">导出 CSV</button></div></div>
+      <div class="toolbar">
+        <input id="logSearch" placeholder="搜索素材 / 节目 / 设备" oninput="loadPlaylogs()" style="min-width:200px"/>
+        <select id="logDevice" onchange="loadPlaylogs()" style="min-width:180px"><option value="">全部设备</option></select>
+        <input id="logFrom" type="date" onchange="loadPlaylogs()"/> <span style="color:var(--muted)">至</span> <input id="logTo" type="date" onchange="loadPlaylogs()"/>
+        <span id="logStat" style="color:var(--muted);margin-left:auto"></span>
+      </div>
+      <table><thead><tr><th>开始时间</th><th>结束时间</th><th>设备</th><th>分组</th><th>节目</th><th>素材</th><th>类型</th><th>时长(秒)</th><th>状态</th><th>窗口</th></tr></thead><tbody id="logBody"></tbody></table>
+      <div class="note">每轮播放自动上报；最近 5000 条保存在 <code>app/data/playlogs.json</code>，导出 CSV 可直接用于对账或投放证明。</div>
+    </div>
+
+    <!-- liveview -->
+    <div class="panel" id="liveview">
+      <div class="head"><div><h2>实时画面预览</h2><p class="sub">查看每台设备此刻正在播放的画面，可手动刷新或开启自动刷新</p></div>
+        <div><label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;margin-right:10px"><input id="snapAuto" type="checkbox" checked onchange="toggleSnapAuto()" style="width:auto"/> 每 10 秒自动刷新</label>
+          <button class="btn primary" onclick="refreshAllSnapshots()">刷新全部截图</button></div></div>
+      <div class="note" style="margin-top:0">画面由大屏端实时采集回传（同源图片/视频为真实缩略图，跨域直播流以素材名占位）；设备离线时无法获取最新画面。大屏每 20 秒自动上报一次，也可点「刷新」即时采集。</div>
+      <div class="snap-grid" id="snapGrid" style="margin-top:16px"></div>
+    </div>
+
+    <!-- sync -->
+    <div class="panel" id="sync">
+      <div class="head"><div><h2>多屏同步联动</h2><p class="sub">按服务器统一时间点让多台设备同步切到同一节目同一条，适合拼接/联动大屏</p></div></div>
+      <div class="note" style="margin-top:0">设置倒计时后下发，所有目标设备会在同一时刻一起切换节目并从指定条开始播放，误差取决于网络延迟（通常为毫秒级）。</div>
+      <div class="field" style="max-width:420px;margin-top:16px"><label>同步节目</label><select id="syncPlaylist"></select></div>
+      <div class="field"><label>按分组快捷选择</label><div class="chips" id="syncGroupChips"></div></div>
+      <div class="field"><label>目标设备（点击切换）</label><div class="chips" id="syncTargetChips"></div></div>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+        <span>倒计时（秒）</span><input id="syncDelay" type="number" min="1" max="60" value="3" style="width:80px"/>
+        <span>从第几条开始（1 起）</span><input id="syncIndex" type="number" min="1" value="1" style="width:80px"/>
+        <button class="btn primary" onclick="doSync()">同步播放</button>
+      </div>
+      <div id="syncResult" style="margin-top:14px;color:var(--ok);font-weight:600"></div>
+    </div>
+
+    <!-- users -->
+    <div class="panel" id="users">
+      <div class="head"><div><h2>用户与审核 · 分配用户类型</h2><p class="sub">管理员只审核账号、分配用户类型（普通用户 / VIP用户）；每个账号的素材库、节目、设备、排期等数据完全独立，管理员不参与业务设置</p></div><button class="btn primary" onclick="openUserModal()">+ 新增用户</button></div>
+      <div class="note" style="margin-top:0">流程：① 在「账号类型」设定各类型的素材类型、设备数与功能权限 → ② 在此新增用户并分配类型，审核通过（状态=已通过）后对方才能登录 <code>/admin</code> → ③ 每个用户独立管理自己的素材/节目/设备，彼此不可见，管理员也不查看或改动任何用户的业务数据。默认平台管理员 admin / admin123。</div>
+      <h3 style="margin-top:18px">用户列表</h3>
+      <table><thead><tr><th>用户名</th><th>姓名</th><th>账号类型</th><th>审核状态</th><th>创建时间</th><th>操作</th></tr></thead><tbody id="userBody"></tbody></table>
+      <h3 style="margin-top:24px">操作审计日志</h3>
+      <div style="display:flex;gap:8px;margin-bottom:10px"><button class="btn sm" onclick="loadAudit()">刷新日志</button></div>
+      <table><thead><tr><th>时间</th><th>用户</th><th>角色</th><th>动作</th><th>目标</th><th>IP</th></tr></thead><tbody id="auditBody"></tbody></table>
+    </div>
+
+    <!-- tenants (平台管理员专用) -->
+    <div class="panel" id="tenants">
+      <div class="head"><div><h2>账号类型 · 普通用户 / VIP用户</h2><p class="sub">账号类型只决定权限与配额（可用素材类型、设备数量、定时排期等功能）；各用户的数据空间彼此独立</p></div><div><button class="btn" onclick="loadTenants()">刷新</button> <button class="btn primary" onclick="openTenantModal()">+ 新增账号类型</button></div></div>
+      <div class="note" style="margin-top:0">已预置「普通用户」「VIP用户」两类，可直接点「编辑」修改其素材类型、设备数、定时排期等权限，也可新增自定义类型。同一账号类型下的多个用户<b>数据互不相通</b>，类型仅统一规定权限上限。配置流程：① 在此设定账号类型权限 → ② 到「用户与审核」新增用户并分配类型、审核通过 → ③ 对方用该账号登录 <code>/admin</code>，后台自动隐藏未授权菜单与按钮，服务端同时强制校验配额、功能与数据隔离。</div>
+      <table><thead><tr><th>账号类型</th><th>设备上限</th><th>素材上限</th><th>允许素材类型</th><th>开放功能</th><th>账号数</th><th>操作</th></tr></thead><tbody id="tenantBody"></tbody></table>
+    </div>
+
+    <!-- settings -->
+    <div class="panel" id="settings">
+      <div class="head"><div><h2>系统设置 · 开放接口与 Webhook</h2><p class="sub">登录鉴权、Webhook 回调、REST API 密钥、定时开关机</p></div><button class="btn primary" onclick="saveSettings()">保存设置</button></div>
+      <div class="field" style="max-width:520px"><label style="display:flex;align-items:center;gap:8px;font-weight:700"><input id="setAuthOn" type="checkbox" style="width:auto"/> 开启登录鉴权（开启后所有写操作需登录并校验角色）</label></div>
+      <h3 style="margin-top:20px">Webhook 回调</h3>
+      <div class="field" style="max-width:640px"><label>回调地址（POST JSON，留空关闭）</label><input id="setHookUrl" type="text" placeholder="https://your-server.com/webhook"/></div>
+      <div class="field" style="max-width:640px"><label>签名密钥（可选，用 HMAC-SHA256 生成 X-MW-Signature）</label><input id="setHookSecret" type="text" placeholder="可选"/></div>
+      <div class="field"><label>订阅事件</label><div class="chips" id="hookEvents"></div></div>
+      <h3 style="margin-top:20px">开放 REST API 密钥</h3>
+      <div class="note" style="margin-top:0">接口路径前缀 <code>/api/open/</code>，请求头带 <code>X-API-Key</code>。支持 GET: devices / playlists / assets / playlogs / schedules；POST: push / urgent。</div>
+      <div style="display:flex;gap:8px;margin:10px 0;align-items:center"><input id="setKeyName" placeholder="密钥名称" style="max-width:220px"/><button class="btn" onclick="genApiKey()">+ 生成密钥</button></div>
+      <table><thead><tr><th>名称</th><th>密钥（仅生成时完整显示）</th><th>创建时间</th><th>操作</th></tr></thead><tbody id="apiKeyBody"></tbody></table>
+      <h3 style="margin-top:24px">定时开关机（按设备）</h3>
+      <div class="toolbar"><select id="pwDev" onchange="loadPowerSchedule()" style="min-width:200px"></select><label style="display:flex;align-items:center;gap:6px"><input id="pwEnabled" type="checkbox" style="width:auto"/> 启用</label><span>开机</span><input id="pwOn" type="time" value="08:00"/><span>关机</span><input id="pwOff" type="time" value="22:00"/><button class="btn sm" onclick="savePowerSchedule()">保存该设备</button></div>
+    </div>
+  </main>
+</div>
+<!-- 素材选择弹窗 -->
+<div class="mask" id="assetMask">
+  <div class="modal">
+    <div class="modal-head"><h3>从素材库添加</h3><button class="btn sm" onclick="closeAssetPicker()">关闭 ✕</button></div>
+    <div class="modal-body">
+      <div class="toolbar"><input id="pickSearch" type="text" placeholder="搜索素材名称" oninput="renderPicker()" style="min-width:240px"/><span id="pickHint" style="color:var(--muted)"></span></div>
+      <div class="picker-grid" id="pickerGrid"></div>
+    </div>
+    <div class="modal-foot"><span style="font-size:11px;color:var(--muted)">可多选，按点击顺序加入当前节目</span><div><button class="btn" onclick="closeAssetPicker()">取消</button> <button class="btn primary" onclick="confirmAssetPicker()">确认添加</button></div></div>
+  </div>
+</div>
+<!-- 文字跑马灯弹窗 -->
+<div class="mask" id="tickerMask">
+  <div class="modal" style="width:min(680px,100%)">
+    <div class="modal-head"><h3 id="tkTitle">添加文字跑马灯</h3><button class="btn sm" onclick="closeTicker()">关闭 ✕</button></div>
+    <div class="modal-body">
+      <div class="field"><label>素材名称</label><input id="tkName" type="text" placeholder="例如：欢迎光临"/></div>
+      <div class="field"><label>显示文字（支持换行）</label><textarea id="tkText" rows="3" placeholder="输入要滚动展示的文字…" style="font-family:inherit"></textarea></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
+        <div class="field"><label>滚动方式</label><select id="tkMode" onchange="tickerPreview()"><option value="horizontal">左右滚动</option><option value="vertical">上下滚动</option><option value="static">静止居中</option></select></div>
+        <div class="field"><label>滚动方向</label><select id="tkDir" onchange="tickerPreview()"><option value="left">从右向左</option><option value="right">从左向右</option><option value="up">从下向上</option></select></div>
+        <div class="field"><label>速度（秒/轮）</label><select id="tkSpeed" onchange="tickerPreview()"><option>8</option><option selected>15</option><option>25</option><option>40</option></select></div>
+        <div class="field"><label>字号（相对窗口）</label><select id="tkSize" onchange="tickerPreview()"><option value="3">小</option><option value="5" selected>中</option><option value="8">大</option><option value="12">特大</option></select></div>
+        <div class="field"><label>文字颜色</label><input id="tkColor" type="color" value="#ffffff" onchange="tickerPreview()" style="height:34px;padding:2px"/></div>
+        <div class="field"><label>背景风格</label><select id="tkBg" onchange="tickerPreview()"><option value="dark">深色</option><option value="purple">紫色渐变</option><option value="blue">蓝色渐变</option><option value="green">青绿渐变</option><option value="none">透明</option></select></div>
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;margin-bottom:8px"><input type="checkbox" id="tkBold" checked onchange="tickerPreview()" style="width:auto"/> 加粗</label>
+      <div class="field"><label>效果预览</label><div id="tkPreview" style="position:relative;height:110px;border-radius:8px;overflow:hidden;border:1px solid var(--line);container-type:inline-size"></div></div>
+    </div>
+    <div class="modal-foot"><span style="font-size:11px;color:var(--muted)">添加后到「节目编排」把此素材加入窗口即可播放</span><div><button class="btn" onclick="closeTicker()">取消</button> <button class="btn primary" id="tkSaveBtn" onclick="saveTicker()">确认添加</button></div></div>
+  </div>
+</div>
+<!-- 素材编辑/添加链接弹窗 -->
+<div class="mask" id="assetEditMask">
+  <div class="modal" style="width:min(560px,100%)">
+    <div class="modal-head"><h3 id="aeTitle">编辑素材</h3><button class="btn sm" onclick="closeAssetEdit()">关闭 ✕</button></div>
+    <div class="modal-body">
+      <div class="field"><label>素材名称</label><input id="aeName" type="text" placeholder="输入素材名称"/></div>
+      <div class="field" id="aeUrlField"><label>视频链接（m3u8 / mp4 / https）</label><input id="aeUrl" type="text" placeholder="https://live.example.com/brand.m3u8"/></div>
+      <div class="field" id="aeFileField"><label>替换文件（可选，不选则保留原文件）</label><input id="aeFile" type="file" accept="image/*,video/*" onchange="assetEditFile = this.files[0]"/></div>
+      <div class="field" style="max-width:180px"><label>默认停留时长（秒）</label><input id="aeDuration" type="number" min="0" placeholder="图片 8 / 视频 0"/></div>
+      <div style="display:grid;grid-template-columns:1fr 1.4fr;gap:12px">
+        <div class="field"><label>文件夹</label><input id="aeFolder" type="text" placeholder="默认"/></div>
+        <div class="field"><label>标签（逗号分隔）</label><input id="aeTags" type="text" placeholder="例如：春季,主推"/></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div class="field"><label>生效起始时间（可空）</label><input id="aeFrom" type="datetime-local"/></div>
+        <div class="field"><label>失效时间（可空，过期自动下线）</label><input id="aeUntil" type="datetime-local"/></div>
+      </div>
+    </div>
+    <div class="modal-foot"><span style="font-size:11px;color:var(--muted)">修改后已推送的设备下次拉取节目时生效</span><div><button class="btn" onclick="closeAssetEdit()">取消</button> <button class="btn primary" onclick="saveAssetEdit()">保存</button></div></div>
+  </div>
+</div>
+<!-- 天气时钟弹窗 -->
+<div class="mask" id="widgetMask">
+  <div class="modal" style="width:min(680px,100%)">
+    <div class="modal-head"><h3 id="wcTitle">添加天气时钟</h3><button class="btn sm" onclick="closeWidget()">关闭 ✕</button></div>
+    <div class="modal-body">
+      <div class="field"><label>素材名称</label><input id="wcName" type="text" placeholder="例如：大厅天气时钟"/></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
+        <div class="field"><label>城市（自动天气时用于查询）</label><input id="wcCity" type="text" placeholder="例如：上海" oninput="widgetPreview()"/></div>
+        <div class="field"><label>天气文字（手动）</label><input id="wcWeather" type="text" placeholder="例如：晴 ☀️" oninput="widgetPreview()"/></div>
+        <div class="field"><label>温度（手动）</label><input id="wcTemp" type="text" placeholder="例如：26°C" oninput="widgetPreview()"/></div>
+        <div class="field"><label>排列方式</label><select id="wcLayout" onchange="widgetPreview()"><option value="h">横向（时间 + 天气）</option><option value="v">纵向（上下）</option></select></div>
+        <div class="field"><label>时间制式</label><select id="wcHour12" onchange="widgetPreview()"><option value="false">24 小时</option><option value="true">12 小时（AM/PM）</option></select></div>
+        <div class="field"><label>字号（相对窗口）</label><select id="wcSize" onchange="widgetPreview()"><option value="5">小</option><option value="8" selected>中</option><option value="12">大</option><option value="16">特大</option></select></div>
+        <div class="field"><label>文字颜色</label><input id="wcColor" type="color" value="#ffffff" onchange="widgetPreview()" style="height:34px;padding:2px"/></div>
+      </div>
+      <div style="padding:8px 12px;margin:6px 0;border-radius:8px;background:#eef4ff;color:#334155;font-size:12px">背景风格与透明度请在「节目编排」中对该条目单独设置，这样同一个天气时钟素材在不同节目/屏幕可以有不同的背景，互不影响。</div>
+      <div style="display:flex;gap:20px;flex-wrap:wrap;margin-bottom:8px;font-size:12px;font-weight:700">
+        <label style="display:flex;align-items:center;gap:6px"><input id="wcAuto" type="checkbox" onchange="widgetPreview()" style="width:auto"/> 联网自动获取实时天气（需联网，失败用手动值）</label>
+        <label style="display:flex;align-items:center;gap:6px"><input id="wcSec" type="checkbox" checked onchange="widgetPreview()" style="width:auto"/> 显示秒</label>
+        <label style="display:flex;align-items:center;gap:6px"><input id="wcDate" type="checkbox" checked onchange="widgetPreview()" style="width:auto"/> 显示日期</label>
+      </div>
+      <div class="field"><label>效果预览</label><div id="wcPreview" style="position:relative;height:130px;border-radius:8px;overflow:hidden;border:1px solid var(--line);container-type:inline-size"></div></div>
+    </div>
+    <div class="modal-foot"><span style="font-size:11px;color:var(--muted)">添加后到「节目编排」把此素材加入窗口即可显示；默认时钟已取消</span><div><button class="btn" onclick="closeWidget()">取消</button> <button class="btn primary" id="wcSaveBtn" onclick="saveWidget()">确认添加</button></div></div>
+  </div>
+</div>
+<!-- 节目单条目级：天气时钟背景设置弹窗 -->
+<div class="mask" id="itemBgMask">
+  <div class="modal" style="width:min(520px,100%)">
+    <div class="modal-head"><h3 id="ibTitle">天气时钟背景（仅当前节目条目）</h3><button class="btn sm" onclick="closeItemBg()">关闭 ✕</button></div>
+    <div class="modal-body">
+      <div style="padding:8px 12px;margin-bottom:12px;border-radius:8px;background:#eef4ff;color:#334155;font-size:12px">此设置只作用于当前节目中的这一条天气时钟，不会影响素材库或其他节目/屏幕。「透明」会透出节目背景或窗口底层。</div>
+      <div class="field"><label>背景风格</label><select id="ibBg" onchange="itemBgPreview()">
+        <option value="">跟随素材默认</option>
+        <option value="dark">深色</option><option value="purple">紫色渐变</option><option value="blue">蓝色渐变</option>
+        <option value="green">青绿渐变</option><option value="sunset">日落暖橙</option><option value="aurora">极光青紫</option>
+        <option value="glass">毛玻璃</option><option value="card">简约卡片</option><option value="neon">霓虹描边</option>
+        <option value="none">透明（透出节目背景）</option>
+      </select></div>
+      <div class="field"><label><input id="ibFollowOpacity" type="checkbox" checked onchange="itemBgPreview()" style="width:auto;vertical-align:middle"/> 透明度跟随素材默认</label></div>
+      <div class="field" id="ibOpacityField" style="display:none"><label>整体透明度：<span id="ibOpacityVal">100%</span></label><input id="ibOpacity" type="range" min="20" max="100" value="100" oninput="itemBgPreview()" style="width:100%"/></div>
+      <div class="field"><label>效果预览（棋盘格代表透明）</label><div id="ibPreview" style="position:relative;height:130px;border-radius:8px;overflow:hidden;border:1px solid var(--line);container-type:inline-size;background:repeating-conic-gradient(#e5e7eb 0% 25%,#f8fafc 0% 50%) 50%/20px 20px"></div></div>
+    </div>
+    <div class="modal-foot"><span style="font-size:11px;color:var(--muted)">保存后记得点「保存节目」</span><div><button class="btn" onclick="closeItemBg()">取消</button> <button class="btn primary" onclick="saveItemBg()">保存背景</button></div></div>
+  </div>
+</div>
+<!-- 设备新增/编辑弹窗 -->
+<div class="mask" id="devMask">
+  <div class="modal" style="width:min(600px,100%)">
+    <div class="modal-head"><h3 id="devMaskTitle">新增设备</h3><button class="btn sm" onclick="closeDevModal()">关闭 ✕</button></div>
+    <div class="modal-body">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div class="field"><label>设备名称</label><input id="dvName" type="text" placeholder="例如：门店大屏"/></div>
+        <div class="field"><label>所属分组</label><input id="dvGroup" type="text" placeholder="例如：华东-上海"/></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
+        <div class="field"><label>屏幕比例</label>
+          <select id="dvRatio" onchange="onRatioChange('dv')"><option value="19:9">19:9</option><option value="21:9">21:9</option><option value="16:9">16:9</option><option value="16:10">16:10</option><option value="4:3">4:3</option><option value="3:2">3:2</option><option value="1:1">1:1</option><option value="9:16">9:16</option><option value="3:4">3:4</option><option value="9:19.5">9:19.5</option><option value="custom">自定义</option></select>
+          <input id="dvRatioCustom" type="text" placeholder="例如 2.33:1" style="display:none;margin-top:6px"/>
+        </div>
+        <div class="field"><label>分辨率（宽x高）</label><input id="dvRes" type="text" list="resPresets" placeholder="例如 3840x1620" onchange="onResChange('dv')"/></div>
+        <div class="field"><label>横竖屏</label><select id="dvOri" onchange="onOriChange('dv')"><option value="landscape">横屏</option><option value="portrait">竖屏</option></select></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div class="field"><label>排期结束后恢复节目（兜底）</label><select id="dvFallback"><option value="">默认（第一个节目）</option></select></div>
+        <div class="field"><label>手动推送覆盖排期时长（分钟）</label><input id="dvOverride" type="number" min="0" max="1440" value="60"/></div>
+      </div>
+      <div class="note" style="margin-top:4px">选择分辨率预设会自动推导比例与横竖屏；屏幕比例与横竖屏也可单独调整。</div>
+    </div>
+    <div class="modal-foot"><span style="font-size:11px;color:var(--muted)">屏幕参数会随节目下发给大屏，用于按目标比例居中显示</span><div><button class="btn" onclick="closeDevModal()">取消</button> <button class="btn primary" id="devSaveBtn" onclick="saveDevModal()">保存</button></div></div>
+  </div>
+</div>
+<!-- 节目新增/画面设置弹窗 -->
+<div class="mask" id="plMask">
+  <div class="modal" style="width:min(600px,100%)">
+    <div class="modal-head"><h3 id="plMaskTitle">新建节目</h3><button class="btn sm" onclick="closePlModal()">关闭 ✕</button></div>
+    <div class="modal-body">
+      <div class="field" id="plNewNameField"><label>节目名称</label><input id="plNewName" type="text" placeholder="例如：春季新品轮播"/></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
+        <div class="field"><label>屏幕比例</label>
+          <select id="plRatio" onchange="onRatioChange('pl')"><option value="19:9">19:9</option><option value="21:9">21:9</option><option value="16:9">16:9</option><option value="16:10">16:10</option><option value="4:3">4:3</option><option value="3:2">3:2</option><option value="1:1">1:1</option><option value="9:16">9:16</option><option value="3:4">3:4</option><option value="9:19.5">9:19.5</option><option value="custom">自定义</option></select>
+          <input id="plRatioCustom" type="text" placeholder="例如 2.33:1" style="display:none;margin-top:6px"/>
+        </div>
+        <div class="field"><label>分辨率（宽x高）</label><input id="plRes" type="text" list="resPresets" placeholder="例如 3840x1620" onchange="onResChange('pl')"/></div>
+        <div class="field"><label>横竖屏</label><select id="plOri" onchange="onOriChange('pl')"><option value="landscape">横屏</option><option value="portrait">竖屏</option></select></div>
+      </div>
+      <div class="note" style="margin-top:4px">分辨率与横竖屏决定节目画面的目标比例，多窗口布局预览与播放均按此比例适配。</div>
+    </div>
+    <div class="modal-foot"><span style="font-size:11px;color:var(--muted)">节目画面设置可在节目编排页随时修改</span><div><button class="btn" onclick="closePlModal()">取消</button> <button class="btn primary" id="plSaveBtn" onclick="savePlModal()">保存</button></div></div>
+  </div>
+</div>
+<datalist id="resPresets">
+  <option value="3840x1620">3840x1620 · 19:9 横屏 4K</option>
+  <option value="2560x1080">2560x1080 · 21:9 横屏</option>
+  <option value="3840x2160">3840x2160 · 16:9 横屏 4K</option>
+  <option value="1920x1080">1920x1080 · 16:9 横屏</option>
+  <option value="1600x1000">1600x1000 · 16:10 横屏</option>
+  <option value="1440x1080">1440x1080 · 4:3 横屏</option>
+  <option value="1080x1080">1080x1080 · 1:1 方屏</option>
+  <option value="1620x3840">1620x3840 · 9:19.5 竖屏 4K</option>
+  <option value="1080x1920">1080x1920 · 9:16 竖屏</option>
+  <option value="1080x1440">1080x1440 · 3:4 竖屏</option>
+</datalist>
+<!-- 直播源弹窗 -->
+<div class="mask" id="liveMask">
+  <div class="modal" style="width:min(760px,100%)">
+    <div class="modal-head"><h3 id="lvTitle">添加直播源</h3><button class="btn sm" onclick="closeLive()">关闭 ✕</button></div>
+    <div class="modal-body">
+      <div class="field"><label>素材名称</label><input id="lvName" type="text" placeholder="例如：电视频道直播"/></div>
+      <div class="field"><label>批量导入频道（支持 M3U 列表，或每行「频道名,链接」）</label>
+        <textarea id="lvBulk" rows="5" placeholder="#EXTM3U&#10;#EXTINF:-1,CCTV-1&#10;https://example.com/cctv1.m3u8&#10;#EXTINF:-1,湖南卫视&#10;https://example.com/hunan.m3u8&#10;&#10;或直接每行：频道名,https://.../live.m3u8" style="font-family:Consolas,monospace"></textarea>
+        <div style="margin-top:8px;display:flex;gap:8px;align-items:center"><button class="btn sm" onclick="parseLiveBulk()">解析并追加到频道列表</button><span style="font-size:11px;color:var(--muted)">支持 m3u8 / mp4 / 直播流链接</span></div>
+      </div>
+      <div class="field"><label>频道列表（<span id="lvCount">0</span> 个 · 大屏可点选切换）</label>
+        <div id="lvChannels" style="display:flex;flex-direction:column;gap:6px;max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:8px"></div>
+        <button class="btn sm" style="margin-top:8px" onclick="addLiveRow()">+ 添加一行频道</button>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
+        <div class="field"><label>默认频道</label><select id="lvDefault"></select></div>
+        <div class="field"><label>频道自动轮播</label><select id="lvAuto" onchange="lvRotateToggle()"><option value="false">关闭（手动选台）</option><option value="true">开启自动轮播</option></select></div>
+        <div class="field"><label>轮播间隔（秒）</label><input id="lvRotate" type="number" min="3" max="600" value="15"/></div>
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700"><input id="lvShowBar" type="checkbox" checked style="width:auto"/> 大屏显示频道选择条（5 秒无操作后自动隐藏，点屏幕可唤出）</label>
+    </div>
+    <div class="modal-foot"><span style="font-size:11px;color:var(--muted)">大屏播放到此素材即可直接点选频道；m3u8 需浏览器/设备支持 HLS</span><div><button class="btn" onclick="closeLive()">取消</button> <button class="btn primary" id="lvSaveBtn" onclick="saveLive()">保存</button></div></div>
+  </div>
+</div>
+<!-- 窗口边框设置弹窗 -->
+<div class="mask" id="borderMask">
+  <div class="modal" style="width:min(560px,100%)">
+    <div class="modal-head"><h3 id="bdTitle">窗口边框设置</h3><button class="btn sm" onclick="closeBorder()">关闭 ✕</button></div>
+    <div class="modal-body">
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;margin-bottom:12px"><input id="bdOn" type="checkbox" onchange="borderPreview()" style="width:auto"/> 开启窗口边框</label>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
+        <div class="field"><label>边框样式</label><select id="bdType" onchange="borderPreview()"><option value="solid">纯色</option><option value="gradient">渐变色</option></select></div>
+        <div class="field"><label id="bdColor1Label">颜色</label><input id="bdColor" type="color" value="#3b82f6" onchange="borderPreview()" style="height:34px;padding:2px"/></div>
+        <div class="field" id="bdColor2Field"><label>渐变结束色</label><input id="bdColor2" type="color" value="#8b5cf6" onchange="borderPreview()" style="height:34px;padding:2px"/></div>
+        <div class="field" id="bdAngleField"><label>渐变角度</label><input id="bdAngle" type="range" min="0" max="360" value="135" oninput="borderPreview()" style="width:100%"/><span id="bdAngleVal" style="font-size:11px;color:var(--muted)">135°</span></div>
+        <div class="field"><label>边框粗细 <span id="bdWidthVal">4</span>px</label><input id="bdWidth" type="range" min="1" max="20" value="4" oninput="borderPreview()" style="width:100%"/></div>
+      </div>
+      <div class="field"><label>效果预览</label><div id="bdPreview" style="position:relative;height:150px;border-radius:8px;overflow:hidden;border:1px solid var(--line);display:grid;place-items:center;color:var(--muted);font-size:12px">窗口画面区域</div></div>
+    </div>
+    <div class="modal-foot"><span style="font-size:11px;color:var(--muted)">边框随节目保存并下发到大屏，多窗口分屏模式生效</span><div><button class="btn" onclick="closeBorder()">取消</button> <button class="btn primary" onclick="saveBorder()">保存边框</button></div></div>
+  </div>
+</div>
+<!-- 定时排期规则弹窗 -->
+<div class="mask" id="schMask">
+  <div class="modal" style="width:min(720px,100%)">
+    <div class="modal-head"><h3 id="schTitle">新增排期</h3><button class="btn sm" onclick="closeSchModal()">关闭 ✕</button></div>
+    <div class="modal-body">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div class="field"><label>规则名称</label><input id="scName" type="text" placeholder="例如：工作日白天"/><label style="display:flex;align-items:center;gap:6px;font-weight:400;margin-top:8px"><input id="scEnabled" type="checkbox" checked style="width:auto"/> 启用此规则</label></div>
+        <div class="field"><label>播放节目</label><select id="scPlaylist"></select></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
+        <div class="field"><label>开始时间</label><input id="scStart" type="time" value="08:00"/></div>
+        <div class="field"><label>结束时间</label><input id="scEnd" type="time" value="18:00"/></div>
+        <div class="field"><label>优先级（越大越优先）</label><input id="scPriority" type="number" min="0" max="100" value="1"/></div>
+      </div>
+      <div class="field"><label>生效星期（不勾选 = 每天）</label><div class="chips" id="scWeekdays"></div></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div class="field"><label>生效起始日期（可空）</label><input id="scFrom" type="date"/></div>
+        <div class="field"><label>生效截止日期（可空）</label><input id="scTo" type="date"/></div>
+      </div>
+      <div class="field"><label>目标分组（不勾选 = 不限分组）</label><div class="chips" id="scGroups"></div></div>
+      <div class="field"><label>目标设备（不勾选 = 不限设备；与分组取并集，两者都空则作用于所有设备）</label><div class="chips" id="scTargets"></div></div>
+      <div class="note" style="margin-top:4px">结束时间早于开始时间表示跨午夜时段（如 22:00–06:00）。多条规则同时命中时只下发优先级最高的一条。</div>
+    </div>
+    <div class="modal-foot"><span style="font-size:11px;color:var(--muted)">保存后立即参与定时求值</span><div><button class="btn" onclick="closeSchModal()">取消</button> <button class="btn primary" onclick="saveSchModal()">保存排期</button></div></div>
+  </div>
+</div>
+<!-- 远程控制弹窗 -->
+<div class="mask" id="ctrlMask">
+  <div class="modal" style="width:min(560px,100%)">
+    <div class="modal-head"><h3 id="ctrlTitle">远程控制</h3><button class="btn sm" onclick="closeCtrl()">关闭 ✕</button></div>
+    <div class="modal-body">
+      <div class="field"><label>音量 <span id="volVal">100</span>%</label><input id="ctrlVol" type="range" min="0" max="100" value="100" oninput="document.getElementById('volVal').textContent=this.value" style="width:100%"/></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
+        <button class="btn" onclick="sendCtrl('setVolume')">应用音量</button>
+        <button class="btn" onclick="sendCtrl('play')">播放</button>
+        <button class="btn" onclick="sendCtrl('pause')">暂停</button>
+        <button class="btn" onclick="sendCtrl('stop')">停止</button>
+        <button class="btn" onclick="sendCtrl('sleep')">休眠</button>
+        <button class="btn" onclick="sendCtrl('wake')">唤醒</button>
+        <button class="btn" onclick="sendCtrl('clearCache')">清缓存</button>
+        <button class="btn" onclick="sendCtrl('reload')">重载</button>
+      </div>
+      <div class="note">定时开关机可在此设备单独设置（系统设置页也可配置）：<span id="ctrlPwInfo"></span></div>
+    </div>
+    <div class="modal-foot"><span style="font-size:11px;color:var(--muted)">指令通过 SSE 实时下发到大屏</span><div><button class="btn" onclick="closeCtrl()">关闭</button></div></div>
+  </div>
+</div>
+<!-- 网页素材弹窗 -->
+<div class="mask" id="webMask">
+  <div class="modal" style="width:min(620px,100%)">
+    <div class="modal-head"><h3 id="webTitle">添加网页素材</h3><button class="btn sm" onclick="closeWeb()">关闭 ✕</button></div>
+    <div class="modal-body">
+      <div class="field"><label>素材名称</label><input id="wbName" type="text" placeholder="例如：公司官网 / 数据大屏"/></div>
+      <div class="field"><label>网页地址（http/https）</label><input id="wbUrl" type="text" placeholder="https://example.com"/></div>
+      <div class="field"><label style="display:flex;align-items:center;gap:6px;font-weight:400"><input id="wbTransparent" type="checkbox" style="width:auto"/> 背景透明（仅在网页自身透明时生效）</label></div>
+      <div class="note">大屏以 iframe 加载网页，支持轮播停留时长。若目标站点禁止被嵌入（X-Frame-Options），将无法显示，请确认来源允许。</div>
+      <div id="wbMeta"></div>
+    </div>
+    <div class="modal-foot"><div><button class="btn" onclick="closeWeb()">取消</button> <button class="btn primary" onclick="saveWeb()">确认添加</button></div></div>
+  </div>
+</div>
+<!-- 数据源弹窗 -->
+<div class="mask" id="dsMask">
+  <div class="modal" style="width:min(620px,100%)">
+    <div class="modal-head"><h3 id="dsTitle">添加数据源组件</h3><button class="btn sm" onclick="closeDataSource()">关闭 ✕</button></div>
+    <div class="modal-body">
+      <div class="field"><label>素材名称</label><input id="dsName" type="text" placeholder="例如：实时天气 / 销售看板"/></div>
+      <div class="field"><label>数据源类型</label><select id="dsKind" onchange="dsKindToggle()"><option value="weather">实时天气（自动获取）</option><option value="json">JSON API 看板</option></select></div>
+      <div id="dsWeatherCfg"><div class="field"><label>城市</label><input id="dsCity" type="text" value="北京" placeholder="例如：北京 / Shanghai"/></div></div>
+      <div id="dsJsonCfg" style="display:none">
+        <div class="field"><label>JSON 接口地址</label><input id="dsUrl" type="text" placeholder="https://api.example.com/stats"/></div>
+        <div class="field"><label>标题（可选）</label><input id="dsDsTitle" type="text" placeholder="例如：今日运营数据"/></div>
+        <div class="field"><label>展示字段（逗号分隔，留空自动取前 6 个键）</label><input id="dsFields" type="text" placeholder="revenue,orders,users"/></div>
+      </div>
+      <div class="field"><label>刷新间隔（秒）</label><input id="dsRefresh" type="number" min="10" max="600" value="60"/></div>
+      <div id="dsMeta"></div>
+    </div>
+    <div class="modal-foot"><div><button class="btn" onclick="closeDataSource()">取消</button> <button class="btn primary" onclick="saveDataSource()">确认添加</button></div></div>
+  </div>
+</div>
+<!-- 用户编辑弹窗 -->
+<div class="mask" id="userMask">
+  <div class="modal" style="width:min(480px,100%)">
+    <div class="modal-head"><h3 id="userTitle">新增用户</h3><button class="btn sm" onclick="closeUserModal()">关闭 ✕</button></div>
+    <div class="modal-body">
+      <div class="field"><label>用户名</label><input id="usrName" type="text"/></div>
+      <div class="field"><label>姓名</label><input id="usrDisplayName" type="text"/></div>
+      <div class="field"><label>密码（编辑时留空表示不修改）</label><input id="usrPass" type="password"/></div>
+      <div class="field"><label>分配用户类型（决定可用素材类型 / 设备数 / 定时排期等权限）</label><select id="usrTenant"></select></div>
+      <div class="field"><label>审核状态</label><select id="usrStatus"><option value="pending">待审核（暂不可登录）</option><option value="active">已通过（可登录使用）</option><option value="disabled">已停用（禁止登录）</option></select></div>
+      <div class="note" style="margin-top:0">每个账号的数据（素材库/节目/设备/排期）彼此完全独立，管理员只审核账号与分配类型，不参与业务设置。新建账号默认「待审核」，审核通过后才可登录；平台管理员账号不在此列。</div>
+    </div>
+    <div class="modal-foot"><div><button class="btn" onclick="closeUserModal()">取消</button> <button class="btn primary" onclick="saveUserModal()">保存</button></div></div>
+  </div>
+</div>
+<!-- 账号类型编辑弹窗 -->
+<div class="mask" id="tenantMask">
+  <div class="modal" style="width:min(620px,100%)">
+    <div class="modal-head"><h3 id="tenantTitle">新增账号类型</h3><button class="btn sm" onclick="closeTenantModal()">关闭 ✕</button></div>
+    <div class="modal-body">
+      <div class="field"><label>账号类型名称</label><input id="tnName" type="text" placeholder="如：VIP用户 / 门店标准版"/></div>
+      <div style="display:flex;gap:12px;flex-wrap:wrap">
+        <div class="field" style="flex:1;min-width:140px"><label>设备数量上限（台）</label><input id="tnMaxDev" type="number" min="1" max="1000" value="3"/></div>
+        <div class="field" style="flex:1;min-width:140px"><label>素材数量上限（0=不限）</label><input id="tnMaxAsset" type="number" min="0" max="10000" value="0"/></div>
+      </div>
+      <div class="field"><label>允许使用的素材类型</label><div class="chips" id="tnTypes" style="display:flex;flex-wrap:wrap;gap:8px"></div></div>
+      <div class="field"><label>开放的功能（含定时排期、同步联动、实时画面等）</label><div class="chips" id="tnPanels" style="display:flex;flex-wrap:wrap;gap:8px"></div></div>
+      <div id="tnInitBox">
+        <h3 style="margin:16px 0 8px">同时创建该类型的登录账号（可选，默认待审核）</h3>
+        <div style="display:flex;gap:12px;flex-wrap:wrap">
+          <div class="field" style="flex:1;min-width:130px"><label>登录用户名</label><input id="tnInitUser" type="text" placeholder="如：clientA"/></div>
+          <div class="field" style="flex:1;min-width:130px"><label>密码</label><input id="tnInitPass" type="text" value="123456"/></div>
+          <div class="field" style="flex:1;min-width:130px"><label>显示名称</label><input id="tnInitName" type="text" placeholder="默认同客户名称"/></div>
+        </div>
+      </div>
+      <div class="field"><label>备注（可选）</label><input id="tnNote" type="text" placeholder="合同条款 / 有效期等"/></div>
+    </div>
+    <div class="modal-foot"><div><button class="btn" onclick="closeTenantModal()">取消</button> <button class="btn primary" onclick="saveTenantModal()">保存账号类型</button></div></div>
+  </div>
+</div>
+<!-- 登录遮罩 -->
+<div id="loginMask" style="display:none;position:fixed;inset:0;z-index:200;background:linear-gradient(135deg,#0f172a,#1e3a8a);align-items:center;justify-content:center">
+  <div style="background:#fff;border-radius:14px;padding:30px 32px;width:min(380px,90%);box-shadow:0 24px 60px rgba(0,0,0,.35)">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px"><div class="logo">MW</div><b style="font-size:18px">MediaWall 登录</b></div>
+    <p style="color:var(--muted);font-size:12px;margin:0 0 18px">请输入账号以继续管理大屏</p>
+    <div class="field"><label>用户名</label><input id="loginUser" type="text" value="admin"/></div>
+    <div class="field"><label>密码</label><input id="loginPass" type="password" placeholder="默认 admin123"/></div>
+    <button class="btn primary" style="width:100%" onclick="doLogin()">登录</button>
+    <div id="loginErr" style="color:var(--bad);font-size:12px;margin-top:10px"></div>
+  </div>
+</div>
+<div id="toast"></div>
+<script src="/public/admin.js"></script>
+</body>
+</html>

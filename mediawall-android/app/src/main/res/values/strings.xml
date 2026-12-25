@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MediaWall 大屏</string>
+    <string name="cfg_title">连接大屏服务</string>
+    <string name="cfg_hint">输入后台服务地址与设备码后进入大屏展示</string>
+    <string name="cfg_server">服务器地址</string>
+    <string name="cfg_code">设备码</string>
+    <string name="cfg_enter">进入大屏</string>
+    <string name="cfg_help">示例：http://192.168.1.100:8787</string>
+    <string name="cfg_note">首次使用请修改服务器地址为运行后台的电脑 IP；设备码与后台「设备管理」中一致。</string>
+    <string name="err_title">无法连接服务器</string>
+    <string name="err_retry">重试</string>
+    <string name="err_settings">修改设置</string>
+</resources>

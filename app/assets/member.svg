@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 896">
+<defs>
+  <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#1a0b2e"/><stop offset=".55" stop-color="#3b1d63"/><stop offset="1" stop-color="#6d28d9"/></linearGradient>
+  <radialGradient id="r"><stop stop-color="#f472b6" stop-opacity=".65"/><stop offset="1" stop-color="#f472b6" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="1920" height="896" fill="url(#g)"/>
+<circle cx="1460" cy="200" r="400" fill="url(#r)"/>
+<circle cx="1200" cy="820" r="300" fill="#fbbf24" opacity=".18"/>
+<g opacity=".07" stroke="#fff"><path d="M0 224H1920M0 448H1920M0 672H1920M480 0V896M960 0V896M1440 0V896"/></g>
+<text x="130" y="250" fill="#f9a8d4" font-family="Arial" font-size="34" letter-spacing="12">MEMBER BENEFITS</text>
+<text x="120" y="410" fill="#fff" font-family="Microsoft YaHei,Arial" font-size="112" font-weight="bold">会员礼遇</text>
+<text x="130" y="492" fill="#e9d5ff" font-family="Microsoft YaHei,Arial" font-size="44">积分翻倍 · 专属客服 · 生日礼</text>
+<rect x="130" y="558" width="300" height="6" fill="#f472b6"/>
+</svg>

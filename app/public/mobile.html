@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<title>MediaWall 手机端</title>
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--ink:#172033;--muted:#6b7688;--line:#e5eaf2;--accent:#2563eb;--soft:#eaf1ff;--ok:#10b981;--bad:#ef4444;--r:12px}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:"Microsoft YaHei","PingFang SC",Arial,sans-serif;font-size:14px}
+button,input,select{font-family:inherit}button{cursor:pointer}
+header{background:linear-gradient(135deg,#2563eb,#06b6d4);color:#fff;padding:16px 18px;display:flex;align-items:center;justify-content:space-between}
+header b{font-size:17px}header a{color:#fff;text-decoration:none;font-size:12px;opacity:.9}
+.wrap{padding:14px;max-width:640px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px}
+.card h3{margin:0 0 10px;font-size:14px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 12px;font-size:12px;font-weight:600;color:var(--ink)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.danger{color:var(--bad);border-color:#fecaca}
+.btn.sm{padding:6px 10px;font-size:11px}
+input,select{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:#fff;color:var(--ink);font-size:13px;flex:1;min-width:120px}
+.dev{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px}
+.dev .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.dev .code{font-family:Consolas,monospace;font-weight:700;color:#1e3a8a;font-size:12px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:5px}
+.dot.off{background:#9ca3af}
+.status{font-size:11px;padding:3px 8px;border-radius:999px;background:#e8f8f1;color:#047857;font-weight:700}
+.status.off{background:#f1f3f6;color:#7c8798}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tabs button{flex:1;border:1px solid var(--line);background:#fff;border-radius:8px;padding:9px;font-size:13px;font-weight:600;color:var(--muted)}
+.tabs button.on{background:var(--soft);color:var(--accent);border-color:#b9cbf5}
+.view{display:none}.view.on{display:block}
+#toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:rgba(17,24,39,.92);color:#fff;padding:10px 16px;border-radius:8px;font-size:12px;opacity:0;transition:.25s;pointer-events:none;z-index:50;white-space:nowrap}
+#toast.show{opacity:1}
+.mini{color:var(--muted);font-size:11px}
+</style>
+</head>
+<body>
+<header><b>MW 手机端</b><a href="/admin">电脑后台 →</a></header>
+<div class="wrap">
+  <div class="tabs"><button class="on" data-v="dev">设备</button><button data-v="push">推送/插播</button><button data-v="view">画面</button></div>
+  <div class="view on" id="v-dev">
+    <div class="card"><h3>设备状态</h3><div class="row"><button class="btn sm" onclick="loadAll()">刷新</button><span id="stat" class="mini"></span></div><div id="devList"></div></div>
+  </div>
+  <div class="view" id="v-push">
+    <div class="card"><h3>切换节目</h3>
+      <div class="row"><select id="plSel"></select></div>
+      <div id="devChecks"></div>
+      <div class="row" style="margin-top:10px"><button class="btn primary" onclick="doPush()">推送到选中设备</button></div>
+    </div>
+    <div class="card"><h3>紧急插播</h3>
+      <div class="row"><input id="urgentText" placeholder="插播文字通知" value="临时通知"/></div>
+      <div class="row"><span class="mini">时长</span><input id="urgentSec" type="number" value="15" min="1" max="600" style="max-width:80px;flex:none"/><span class="mini">秒</span></div>
+      <div class="row"><button class="btn danger" onclick="doUrgent()">全屏插播</button><button class="btn" onclick="clearUrgent()">结束插播</button></div>
+    </div>
+  </div>
+  <div class="view" id="v-view">
+    <div class="card"><h3>实时画面</h3><div class="row"><button class="btn sm" onclick="refreshSnap()">刷新截图</button></div><div id="snapList"></div></div>
+  </div>
+</div>
+<div id="toast"></div>
+<script>
+(function(){
+  const $=s=>document.querySelector(s);
+  const token=()=>localStorage.getItem('mw_admin_token')||'';
+  function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(t.timer);t.timer=setTimeout(()=>t.classList.remove('show'),2200);}
+  async function api(p,b){const o=b?{method:'POST',headers:{'Content-Type':'application/json',...(token()?{'X-Token':token()}:{})},body:JSON.stringify(b)}:{headers:token()?{'X-Token':token()}:{}};const r=await fetch(p,o);if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.error||'HTTP '+r.status);}return r.json();}
+  let db=null,checked=new Set();
+  async function loadAll(){
+    try{db=await api('/api/bootstrap');
+      $('#stat').textContent='在线 '+db.devices.filter(d=>d.status==='在线').length+' / '+db.devices.length;
+      $('#devList').innerHTML=db.devices.map(d=>{
+        const pl=db.playlists.find(p=>p.id===d.playlistId);
+        return '<div class="dev"><div class="top"><div><span class="dot '+(d.status==='在线'?'':'off')+'"></span><span class="code">'+d.code+'</span> <span class="mini">'+d.name+'</span></div><span class="status '+(d.status==='在线'?'':'off')+'">'+d.status+'</span></div>'+
+          '<div class="mini">节目：'+(pl?pl.name:'—')+' · '+d.group+'</div>'+
+          '<div class="row" style="margin-top:8px"><button class="btn sm" onclick="ctrl(\''+d.code+'\',\'play\')">播放</button><button class="btn sm" onclick="ctrl(\''+d.code+'\',\'pause\')">暂停</button><button class="btn sm" onclick="ctrl(\''+d.code+'\',\'reload\')">重载</button><button class="btn sm" onclick="openBig(\''+d.code+'\')">大屏</button></div></div>';
+      }).join('')||'<div class="mini">暂无设备</div>';
+      $('#plSel').innerHTML=db.playlists.map(p=>'<option value="'+p.id+'">'+p.name+'</option>').join('');
+      $('#devChecks').innerHTML=db.devices.map(d=>'<label style="display:inline-flex;align-items:center;gap:5px;margin:0 10px 8px 0;font-size:12px"><input type="checkbox" '+(checked.size?checked.has(d.code):d.status==='在线'?'checked':'')+' onchange="toggleChk(\''+d.code+'\',this.checked)" style="width:auto"/> '+d.code+'</label>').join('');
+    }catch(e){toast(e.message);}
+  }
+  window.toggleChk=(c,on)=>{on?checked.add(c):checked.delete(c);};
+  window.ctrl=async(code,action)=>{try{await api('/api/device/control',{targets:[code],action,value:100});toast('已下发 '+action);}catch(e){toast(e.message);}};
+  window.openBig=code=>window.open('/screen?code='+encodeURIComponent(code),'_blank');
+  window.doPush=async()=>{
+    const t=checked.size?Array.from(checked):db.devices.filter(d=>d.status==='在线').map(d=>d.code);
+    if(!t.length)return toast('请选择设备');
+    try{await api('/api/push',{playlistId:$('#plSel').value,targets:t,priority:'普通'});toast('已推送到 '+t.length+' 台');}catch(e){toast(e.message);}
+  };
+  window.doUrgent=async()=>{
+    const t=checked.size?Array.from(checked):db.devices.filter(d=>d.status==='在线').map(d=>d.code);
+    if(!t.length)return toast('请选择设备');
+    try{await api('/api/device/urgent',{targets:t,urgent:{kind:'text',text:$('#urgentText').value,seconds:Number($('#urgentSec').value)||15}});toast('已插播');}catch(e){toast(e.message);}
+  };
+  window.clearUrgent=async()=>{
+    const t=checked.size?Array.from(checked):db.devices.filter(d=>d.status==='在线').map(d=>d.code);
+    try{await api('/api/device/urgent',{targets:t,clear:true});toast('已结束插播');}catch(e){toast(e.message);}
+  };
+  window.refreshSnap=async()=>{
+    try{
+      const t=db.devices.filter(d=>d.status==='在线').map(d=>d.code);
+      await api('/api/device/snapshot-request',{targets:t});
+      setTimeout(async()=>{
+        const r=await api('/api/snapshots');
+        $('#snapList').innerHTML=db.devices.map(d=>{
+          const s=r.snapshots[d.code];
+          const win=(s&&s.windows||[]).map(w=>w.thumb?'<img src="'+w.thumb+'" style="width:100%;height:100%;object-fit:cover;display:block"/>':'<div style="display:grid;place-items:center;height:100%;font-size:11px;color:#94a3b8">'+(w.assetName||'—')+'</div>').join('');
+          return '<div style="margin-bottom:12px"><div class="mini" style="margin-bottom:4px">'+d.name+' ('+d.code+')</div><div style="aspect-ratio:19/9;background:#0b1220;border-radius:8px;overflow:hidden;display:grid;grid-template-columns:repeat('+Math.max(1,Math.ceil(Math.sqrt((s&&s.windows||[]).length||1)))+',1fr)">'+(win||'<div style="display:grid;place-items:center;color:#64748b;font-size:12px">暂无画面</div>')+'</div></div>';
+        }).join('');
+      },1200);
+    }catch(e){toast(e.message);}
+  };
+  document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+b.dataset.v));});
+  loadAll(); setInterval(loadAll,10000);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 896">
+<defs>
+  <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#052e2b"/><stop offset=".55" stop-color="#065f46"/><stop offset="1" stop-color="#0f766e"/></linearGradient>
+  <radialGradient id="r"><stop stop-color="#5eead4" stop-opacity=".85"/><stop offset="1" stop-color="#5eead4" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="1920" height="896" fill="url(#g)"/>
+<circle cx="1480" cy="240" r="380" fill="url(#r)"/>
+<circle cx="1150" cy="780" r="300" fill="#fbbf24" opacity=".14"/>
+<g opacity=".07" stroke="#fff"><path d="M0 224H1920M0 448H1920M0 672H1920M480 0V896M960 0V896M1440 0V896"/></g>
+<text x="130" y="250" fill="#5eead4" font-family="Arial" font-size="34" letter-spacing="12">WEEKEND EVENT</text>
+<text x="120" y="410" fill="#fff" font-family="Microsoft YaHei,Arial" font-size="112" font-weight="bold">周末限时活动</text>
+<text x="130" y="492" fill="#ccfbf1" font-family="Microsoft YaHei,Arial" font-size="44">到店即享 · 会员专属礼遇</text>
+<rect x="130" y="558" width="340" height="68" rx="10" fill="#fbbf24"/>
+<text x="176" y="604" fill="#1c1917" font-family="Microsoft YaHei,Arial" font-size="34" font-weight="bold">全场新品 8 折起</text>
+</svg>

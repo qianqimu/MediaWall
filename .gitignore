@@ -1,0 +1,20 @@
+# 运行时数据 / 上传文件（不提交）
+app/data/
+app/data.bak-*/
+app/uploads/
+app/.test-data/
+app/.server.log
+app/.verify-*.js
+
+# Node / 系统
+node_modules/
+*.log
+.DS_Store
+Thumbs.db
+
+# Android 构建产物
+mediawall-android/.gradle/
+mediawall-android/local.properties
+mediawall-android/app/build/
+*.iml
+.idea/
