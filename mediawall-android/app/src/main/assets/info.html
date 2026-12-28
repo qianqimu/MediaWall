@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>MediaWall 大屏</title>
+<style>
+  :root{
+    --bg1:#071a3a; --bg2:#0c2c5e; --bg3:#092147;
+    --blue:linear-gradient(135deg,#25a6ff 0%,#1976f2 100%);
+    --pink:linear-gradient(135deg,#ff7fa8 0%,#f4406e 100%);
+    --indigo:linear-gradient(135deg,#6b8cff 0%,#4361ee 100%);
+    --orange:linear-gradient(135deg,#ff9a72 0%,#ff6b57 100%);
+    --purple:linear-gradient(135deg,#c95cf5 0%,#8b2fe8 100%);
+    --cyan:linear-gradient(135deg,#45c8f5 0%,#2580e8 100%);
+    --violet:linear-gradient(135deg,#8a84ff 0%,#5b53e8 100%);
+    --panel:rgba(20,72,148,.55);
+    --panel-border:rgba(120,180,255,.16);
+    --txt:#ffffff; --sub:rgba(255,255,255,.78); --muted:rgba(255,255,255,.55);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:100%;height:100%;overflow:hidden}
+  body{
+    font-family:"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif;
+    color:var(--txt);
+    background:
+      radial-gradient(ellipse 80% 60% at 50% 0%,rgba(38,120,220,.35),transparent 70%),
+      linear-gradient(160deg,var(--bg1) 0%,var(--bg2) 52%,var(--bg3) 100%);
+    display:flex;flex-direction:column;
+  }
+  /* 顶部栏 */
+  .topbar{
+    height:9.2vh;min-height:62px;max-height:96px;
+    padding:0 3.2vw;display:flex;align-items:center;justify-content:space-between;
+    border-bottom:1px solid rgba(140,190,255,.12);
+    background:rgba(6,24,56,.28);flex:none;
+  }
+  .brand{display:flex;align-items:center;gap:1vw}
+  .brand svg{width:3.1vw;height:3.1vw;min-width:34px;min-height:34px;max-width:54px;max-height:54px}
+  .brand .name{font-size:2.05vw;font-weight:800;letter-spacing:.12em;line-height:1}
+  .brand .slogan{font-size:.88vw;color:var(--sub);letter-spacing:.16em;margin-top:.35vw}
+  .clock{display:flex;align-items:baseline;gap:1.4vw}
+  .clock .date{font-size:1.12vw;color:var(--sub);letter-spacing:.05em}
+  .clock .time{font-size:2.35vw;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.03em}
+  /* 主体网格 */
+  .grid{
+    flex:1;display:grid;
+    grid-template-columns:repeat(12,1fr);
+    grid-template-rows:1.02fr 1.02fr .92fr;
+    gap:1.5vh 1.2vw;
+    padding:2.1vh 3.2vw 1.2vh;
+    min-height:0;
+  }
+  .card{
+    position:relative;border-radius:1.15vw;overflow:hidden;
+    padding:1.5vh 1.35vw;display:flex;flex-direction:column;
+    box-shadow:0 10px 28px rgba(0,12,40,.28);
+    min-height:0;
+  }
+  .card.grad{color:#fff}
+  .card .ico{
+    width:2.5vw;height:2.5vw;min-width:28px;min-height:28px;max-width:44px;max-height:44px;
+    border-radius:50%;background:rgba(255,255,255,.2);
+    display:flex;align-items:center;justify-content:center;flex:none;
+  }
+  .card .ico svg{width:62%;height:62%;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .card .title{font-size:1.35vw;font-weight:700;margin-top:.7vh;letter-spacing:.04em;line-height:1.2}
+  .card .line{font-size:.92vw;color:var(--sub);margin-top:.45vh;line-height:1.45}
+  .card .line b{color:#fff;font-weight:600}
+  .card .wm{position:absolute;right:-1vw;bottom:-2vw;width:9vw;height:9vw;opacity:.13;fill:#fff;pointer-events:none}
+  .card.clickable{cursor:pointer;transition:transform .15s,filter .15s}
+  .card.clickable:hover{transform:translateY(-2px);filter:brightness(1.08)}
+  .card.clickable:active{transform:scale(.985)}
+  .c-status{grid-column:1/4;grid-row:1;background:var(--blue)}
+  .c-net{grid-column:4/7;grid-row:1;background:var(--pink)}
+  .c-sched{grid-column:7/13;grid-row:1/3;background:var(--panel);border:1px solid var(--panel-border)}
+  .c-dev{grid-column:1/3;grid-row:2;background:var(--indigo)}
+  .c-ver{grid-column:3/5;grid-row:2;background:var(--orange)}
+  .c-res{grid-column:5/7;grid-row:2;background:var(--purple)}
+  .c-store{grid-column:1/7;grid-row:3;background:var(--cyan)}
+  .c-support{grid-column:7/13;grid-row:3;background:var(--violet)}
+  /* 排期卡片 */
+  .sched-head{display:flex;align-items:center;gap:.8vw}
+  .sched-head .ico{width:2.1vw;height:2.1vw;min-width:24px;min-height:24px}
+  .sched-head .title{margin:0;font-size:1.25vw}
+  .badge{font-size:.72vw;padding:.22vh .6vw;border-radius:99px;background:rgba(255,255,255,.16);color:#fff;letter-spacing:.03em}
+  .sched-table{margin-top:1.4vh;width:100%;border-collapse:collapse;font-size:.92vw}
+  .sched-table th{text-align:left;color:var(--muted);font-weight:500;padding:.7vh .6vw;border-bottom:1px solid rgba(150,195,255,.15)}
+  .sched-table td{padding:1.05vh .6vw;color:#fff;border-bottom:1px solid rgba(150,195,255,.08)}
+  .sched-empty{
+    margin-top:2vh;background:rgba(8,32,76,.5);border:1px solid rgba(130,185,255,.12);
+    border-radius:.8vw;padding:2.2vh 1.2vw;text-align:center;color:var(--sub);font-size:.95vw;line-height:1.6;
+  }
+  .sched-foot{margin-top:auto;font-size:.8vw;color:var(--muted);display:flex;justify-content:space-between;align-items:center}
+  /* 存储空间 */
+  .store-row{display:flex;align-items:center;justify-content:space-between;margin-top:.6vh}
+  .store-row .big{font-size:1.9vw;font-weight:800;font-variant-numeric:tabular-nums}
+  .store-row .tot{font-size:1vw;color:var(--sub)}
+  .bar{height:.85vh;min-height:6px;border-radius:99px;background:rgba(255,255,255,.25);margin-top:1.4vh;overflow:hidden}
+  .bar i{display:block;height:100%;background:#fff;border-radius:99px}
+  .store-qr{position:absolute;right:1.4vw;bottom:1.4vh;background:#fff;border-radius:.5vw;padding:.45vw;width:5.2vw;height:5.2vw}
+  .store-qr svg{width:100%;height:100%;display:block}
+  /* 售后支持 */
+  .support-left{display:flex;flex-direction:column;justify-content:center;flex:1}
+  .support-left .phone{font-size:1.4vw;font-weight:700;letter-spacing:.04em;margin-top:.5vh}
+  .support-qr{background:#fff;border-radius:.55vw;padding:.5vw;width:6.4vw;height:6.4vw;flex:none;align-self:center}
+  .support-qr svg{width:100%;height:100%;display:block}
+  .support-body{display:flex;align-items:center;gap:1vw;flex:1;min-height:0}
+  /* 底部提示条 + 备案号 */
+  .toast{
+    position:fixed;left:50%;bottom:6.2vh;transform:translateX(-50%);
+    background:rgba(10,26,60,.82);border:1px solid rgba(140,190,255,.25);
+    padding:1.1vh 1.8vw;border-radius:.7vw;font-size:.98vw;color:#fff;
+    display:flex;align-items:center;gap:1.2vw;box-shadow:0 8px 24px rgba(0,0,0,.3);z-index:20;
+  }
+  .toast .btn{
+    background:linear-gradient(135deg,#3aa0ff,#1d6ef5);color:#fff;border:none;
+    padding:.6vh 1.2vw;border-radius:.45vw;font-size:.9vw;font-weight:600;cursor:pointer;
+  }
+  .toast .btn.ghost{background:rgba(255,255,255,.14)}
+  .footer{
+    height:3.6vh;flex:none;text-align:center;font-size:.72vw;color:var(--muted);
+    letter-spacing:.06em;display:flex;align-items:center;justify-content:center;gap:.4vw;
+  }
+  /* 配置弹窗 */
+  .mask{position:fixed;inset:0;background:rgba(3,12,32,.72);display:none;align-items:center;justify-content:center;z-index:50}
+  .mask.show{display:flex}
+  .dlg{width:34vw;min-width:360px;max-width:560px;background:linear-gradient(160deg,#123a78,#0b2552);
+    border:1px solid rgba(140,190,255,.28);border-radius:1vw;padding:2.4vh 1.8vw;
+    box-shadow:0 20px 60px rgba(0,0,0,.5)}
+  .dlg h3{font-size:1.4vw;margin-bottom:1.4vh}
+  .dlg label{display:block;font-size:.9vw;color:var(--sub);margin:1.1vh 0 .5vh}
+  .dlg input{width:100%;padding:.9vh .8vw;border-radius:.45vw;border:1px solid rgba(140,190,255,.3);
+    background:rgba(6,20,48,.7);color:#fff;font-size:1vw;outline:none}
+  .dlg input:focus{border-color:#5ab0ff}
+  .dlg .actions{display:flex;gap:.8vw;margin-top:2vh;justify-content:flex-end}
+  .dlg .actions button{border:none;padding:.8vh 1.4vw;border-radius:.45vw;font-size:1vw;cursor:pointer;font-weight:600}
+  .dlg .actions .primary{background:linear-gradient(135deg,#3aa0ff,#1d6ef5);color:#fff}
+  .dlg .actions .secondary{background:rgba(255,255,255,.14);color:#fff}
+  .dlg .tip{font-size:.78vw;color:var(--muted);margin-top:.8vh;line-height:1.5}
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand">
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7fd4ff"/><stop offset="1" stop-color="#2f8bff"/></linearGradient></defs>
+        <path d="M12 40a28 28 0 0 1 40 0" fill="none" stroke="url(#lg)" stroke-width="5" stroke-linecap="round"/>
+        <path d="M20 46a18 18 0 0 1 24 0" fill="none" stroke="url(#lg)" stroke-width="5" stroke-linecap="round"/>
+        <path d="M28 52a8 8 0 0 1 8 0" fill="none" stroke="url(#lg)" stroke-width="5" stroke-linecap="round"/>
+        <circle cx="32" cy="30" r="4" fill="#fff"/>
+      </svg>
+      <div>
+        <div class="name">MediaWall</div>
+        <div class="slogan">智控大屏 · 秀你所想</div>
+      </div>
+    </div>
+    <div class="clock">
+      <span class="date" id="date">----年--月--日 星期-</span>
+      <span class="time" id="time">--:--</span>
+    </div>
+  </div>
+
+  <div class="grid">
+    <!-- 第一行左：连接/设备状态 -->
+    <div class="card grad c-status clickable" id="cardStatus">
+      <div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12l2.5 2.5L16 9"/></svg></div>
+      <div class="title" id="statusTitle">连接中</div>
+      <div class="line" id="statusLine">正在连接服务器…</div>
+      <svg class="wm" viewBox="0 0 100 100"><path d="M20 60a40 40 0 0 1 60 0M32 70a24 24 0 0 1 36 0M44 80a10 10 0 0 1 12 0" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/></svg>
+    </div>
+
+    <!-- 第一行中：网络 -->
+    <div class="card grad c-net">
+      <div class="ico"><svg viewBox="0 0 24 24"><path d="M2 8.5a15 15 0 0 1 20 0M5.5 12a10 10 0 0 1 13 0M9 15.5a5 5 0 0 1 6 0"/><circle cx="12" cy="19" r="1.2" fill="#fff" stroke="none"/></svg></div>
+      <div class="title" id="netTitle">网络已连接</div>
+      <div class="line">网络名称 <b id="netName">--</b></div>
+      <div class="line">IP 地址 <b id="netIp">--</b></div>
+      <svg class="wm" viewBox="0 0 100 100"><path d="M15 55a45 45 0 0 1 70 0M30 68a26 26 0 0 1 40 0M44 80a10 10 0 0 1 12 0" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/></svg>
+    </div>
+
+    <!-- 右侧大卡：排期节目 -->
+    <div class="card c-sched">
+      <div class="sched-head">
+        <div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 8.5l6 3.5-6 3.5z" fill="#fff" stroke="none"/></svg></div>
+        <div class="title">排期节目</div>
+        <span class="badge">数据源：服务器</span>
+      </div>
+      <table class="sched-table">
+        <thead><tr><th style="width:34%">排期 / 节目</th><th style="width:18%">媒体数</th><th style="width:26%">下发时间</th><th style="width:22%">状态</th></tr></thead>
+        <tbody id="schedBody"></tbody>
+      </table>
+      <div class="sched-empty" id="schedEmpty">你还没有发布排期内容，或者没有有效的排期，请到管理平台进行检查发布。</div>
+      <div class="sched-foot"><span id="schedServer">--</span><span id="schedCode">设备码 --</span></div>
+    </div>
+
+    <!-- 第二行：设备信息 -->
+    <div class="card grad c-dev clickable" id="cardDevice">
+      <div class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div>
+      <div class="title">设备信息</div>
+      <div class="line">商户号 <b id="merchant">--</b></div>
+      <div class="line">设备号 <b id="deviceNo">--</b></div>
+    </div>
+
+    <!-- 第二行：版本号 -->
+    <div class="card grad c-ver">
+      <div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg></div>
+      <div class="title">版本号</div>
+      <div class="line">APP 版本 <b id="appVer">--</b></div>
+      <div class="line">H5 版本 <b id="h5Ver">1.0</b></div>
+    </div>
+
+    <!-- 第二行：分辨率 -->
+    <div class="card grad c-res">
+      <div class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8"/></svg></div>
+      <div class="title">分辨率</div>
+      <div class="line">系统 <b id="sysRes">--</b></div>
+      <div class="line">网页 <b id="webRes">--</b></div>
+    </div>
+
+    <!-- 第三行：存储空间 -->
+    <div class="card grad c-store">
+      <div class="title" style="margin-top:0">存储空间</div>
+      <div class="store-row">
+        <span class="big" id="freeSpace">-- GB</span>
+        <span class="tot" id="totalSpace">总共 -- GB</span>
+      </div>
+      <div class="bar"><i id="storeBar" style="width:30%"></i></div>
+      <div class="line" style="margin-top:auto;max-width:30vw" id="storeHint">用于离线缓存与多媒体素材</div>
+      <div class="store-qr" id="qrStore"></div>
+    </div>
+
+    <!-- 第三行：售后支持 / 配置 -->
+    <div class="card grad c-support clickable" id="cardSupport">
+      <div class="support-body">
+        <div class="support-left">
+          <div class="title" style="margin-top:0">售后技术支持</div>
+          <div class="phone" id="supportPhone">点此配置服务器</div>
+          <div class="line">点击本卡片修改服务器地址与设备码</div>
+        </div>
+        <div class="support-qr" id="qrSupport"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">
+    <span id="toastMsg">已就绪，点击「进入大屏」开始播放</span>
+    <button class="btn" id="btnEnter">进入大屏</button>
+    <button class="btn ghost" id="btnConfig">设置</button>
+  </div>
+
+  <div class="footer">MediaWall 数字标牌系统 · 大屏展示端</div>
+
+  <!-- 配置弹窗 -->
+  <div class="mask" id="mask">
+    <div class="dlg">
+      <h3>服务器与设备设置</h3>
+      <label>服务器地址</label>
+      <input id="inpServer" placeholder="http://192.168.1.100:8787">
+      <label>设备码（留空自动申领）</label>
+      <input id="inpCode" placeholder="留空则自动申领设备码">
+      <div class="tip">填写运行 MediaWall 后台的电脑局域网 IP，手机/电视需与后台在同一网络。</div>
+      <div class="actions">
+        <button class="secondary" id="btnCancel">取消</button>
+        <button class="primary" id="btnSave">保存并进入大屏</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+  var N = window.MediaWallNative || null;
+  var state = null;
+  var wk = ['日','一','二','三','四','五','六'];
+  function pad(n){return n<10?'0'+n:''+n}
+  function tick(){
+    var d = new Date();
+    document.getElementById('date').textContent = d.getFullYear()+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日 星期'+wk[d.getDay()];
+    document.getElementById('time').textContent = pad(d.getHours())+':'+pad(d.getMinutes());
+  }
+  tick(); setInterval(tick, 10000);
+
+  /* 装饰二维码 SVG（本地生成，无需外部依赖） */
+  function qrSvg(seed){
+    var s = seed || 7, cells = '', n = 21;
+    function rnd(i,j){ return ((i*73 + j*151 + s*37 + i*j*13) % 7) < 3; }
+    function finder(ox,oy){
+      var r='';
+      for(var i=0;i<7;i++)for(var j=0;j<7;j++){
+        var on = (i===0||i===6||j===0||j===6||(i>=2&&i<=4&&j>=2&&j<=4));
+        if(on) r+='<rect x="'+(ox+j)+'" y="'+(oy+i)+'" width="1" height="1"/>';
+      }
+      return r;
+    }
+    for(var i=0;i<n;i++)for(var j=0;j<n;j++){
+      var inF = (i<8&&j<8)||(i<8&&j>=n-8)||(i>=n-8&&j<8);
+      if(inF) continue;
+      if(rnd(i,j)) cells+='<rect x="'+j+'" y="'+i+'" width="1" height="1"/>';
+    }
+    return '<svg viewBox="0 0 '+n+' '+n+'" xmlns="http://www.w3.org/2000/svg"><rect width="'+n+'" height="'+n+'" fill="#fff"/><g fill="#0b2552">'+cells+finder(0,0)+finder(0,n-7)+finder(n-7,0)+'</g></svg>';
+  }
+  document.getElementById('qrStore').innerHTML = qrSvg(3);
+  document.getElementById('qrSupport').innerHTML = qrSvg(11);
+
+  function fmtTime(ts){
+    if(!ts) return '--';
+    var d=new Date(ts);
+    return (d.getMonth()+1)+'-'+d.getDate()+' '+pad(d.getHours())+':'+pad(d.getMinutes());
+  }
+
+  function applyInfo(info){
+    if(!info) return;
+    try{
+      document.getElementById('netName').textContent = info.networkName || '局域网';
+      document.getElementById('netIp').textContent = info.ip || '--';
+      document.getElementById('netTitle').textContent = info.netConnected===false ? '网络未连接' : '网络已连接';
+      document.getElementById('appVer').textContent = info.appVersion || '1.0.0';
+      document.getElementById('sysRes').textContent = info.sysRes || '--';
+      document.getElementById('webRes').textContent = info.webRes || '--';
+      document.getElementById('merchant').textContent = info.merchant || '默认商户';
+      document.getElementById('deviceNo').textContent = info.code || '--';
+      document.getElementById('deviceNo').textContent = info.code || info.deviceNo || '--';
+      document.getElementById('schedServer').textContent = info.server || '--';
+      document.getElementById('schedCode').textContent = '设备码 ' + (info.code || '--');
+      if(typeof info.storageFreeGB === 'number'){
+        document.getElementById('freeSpace').textContent = info.storageFreeGB.toFixed(2)+' GB';
+        document.getElementById('totalSpace').textContent = '总共 '+info.storageTotalGB.toFixed(2)+' GB';
+        var used = info.storageTotalGB>0 ? (1 - info.storageFreeGB/info.storageTotalGB)*100 : 0;
+        document.getElementById('storeBar').style.width = Math.max(4,Math.min(100,used)).toFixed(1)+'%';
+      }
+      var connected = !!info.serverConnected;
+      document.getElementById('statusTitle').textContent = connected ? '网络已连接' : '未连接服务器';
+      document.getElementById('statusLine').innerHTML = connected
+        ? ('设备 <b>'+(info.code||'--')+'</b> 已就绪<br>服务器连接正常')
+        : ('尚未连接后台服务<br>点击设置填写服务器地址');
+      document.getElementById('toastMsg').textContent = connected
+        ? '设备已就绪，点击「进入大屏」开始播放'
+        : '未检测到后台服务，请先点击「设置」';
+      document.getElementById('btnEnter').textContent = connected ? '进入大屏' : '重试连接';
+      document.getElementById('inpServer').value = info.server || '';
+      document.getElementById('inpCode').value = info.code || '';
+    }catch(e){ console.log('applyInfo err', e); }
+  }
+
+  function applyState(st){
+    state = st;
+    var body = document.getElementById('schedBody');
+    var empty = document.getElementById('schedEmpty');
+    body.innerHTML = '';
+    var rows = [];
+    if(st && st.playlist){
+      var pl = st.playlist;
+      var name = pl.name || '当前节目';
+      var cnt = (pl.windows ? pl.windows.reduce(function(a,w){return a+(w.assets?w.assets.length:0)},0) : (pl.assets?pl.assets.length:0));
+      rows.push([name, cnt+' 条', fmtTime(st.serverTime || Date.now()), st.status==='active'?'播放中':'已下发']);
+    }
+    if(rows.length){
+      empty.style.display='none';
+      rows.forEach(function(r){
+        var tr=document.createElement('tr');
+        r.forEach(function(v,i){ var td=document.createElement('td'); td.textContent=v; if(i===3) td.style.color='#7ef0b0'; tr.appendChild(td); });
+        body.appendChild(tr);
+      });
+    } else {
+      empty.style.display='block';
+    }
+  }
+
+  /* 原生桥接：由 Android 注入数据 */
+  window.onNativeInfo = function(json){ try{ applyInfo(typeof json==='string'?JSON.parse(json):json); }catch(e){console.log(e);} };
+  window.onNativeState = function(json){ try{ applyState(typeof json==='string'?JSON.parse(json):json); }catch(e){console.log(e);} };
+
+  function refresh(){
+    if(N){
+      if(N.getInfo) window.onNativeInfo(N.getInfo());
+      if(N.getState) window.onNativeState(N.getState());
+      if(N.refreshAsync) N.refreshAsync();
+    } else {
+      /* 浏览器预览默认数据 */
+      applyInfo({
+        networkName:'MediaWall-WiFi', ip:'192.168.1.5', netConnected:true,
+        appVersion:'1.0.0', sysRes:'1920×1080', webRes:'1920×1080',
+        merchant:'默认商户', code:'MW-7K3P-9Q2M', server:'http://192.168.1.5:8787',
+        serverConnected:true, storageFreeGB:104.35, storageTotalGB:124.99
+      });
+      applyState(null);
+    }
+  }
+
+  function enterScreen(){ if(N&&N.enterScreen) N.enterScreen(); }
+  function openConfig(){
+    if(N&&N.getInfo){ try{ var i=JSON.parse(N.getInfo()); document.getElementById('inpServer').value=i.server||''; document.getElementById('inpCode').value=i.code||''; }catch(e){} }
+    document.getElementById('mask').classList.add('show');
+  }
+  function closeConfig(){ document.getElementById('mask').classList.remove('show'); }
+  function saveConfig(){
+    var s=document.getElementById('inpServer').value.trim();
+    var c=document.getElementById('inpCode').value.trim();
+    if(!s){ alert('请填写服务器地址'); return; }
+    closeConfig();
+    if(N&&N.saveConfig) N.saveConfig(s,c);
+  }
+
+  document.getElementById('btnEnter').onclick=function(){
+    if(N&&N.isConnected&&!N.isConnected()){
+      if(N.refreshAsync) N.refreshAsync();
+      openConfig();
+      return;
+    }
+    enterScreen();
+  };
+  document.getElementById('btnConfig').onclick=openConfig;
+  document.getElementById('cardSupport').onclick=openConfig;
+  document.getElementById('cardDevice').onclick=openConfig;
+  document.getElementById('cardStatus').onclick=openConfig;
+  document.getElementById('btnCancel').onclick=closeConfig;
+  document.getElementById('btnSave').onclick=saveConfig;
+
+  refresh();
+</script>
+</body>
+</html>

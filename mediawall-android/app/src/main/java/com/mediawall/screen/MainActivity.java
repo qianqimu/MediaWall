@@ -4,9 +4,15 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Color;
+import android.net.ConnectivityManager;
+import android.net.NetworkInfo;
+import android.net.wifi.WifiInfo;
+import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import android.os.Handler;
+import android.os.StatFs;
 import android.text.TextUtils;
 import android.util.Log;
 import android.view.Gravity;
@@ -14,6 +20,7 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -27,10 +34,22 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.net.NetworkInterface;
+import java.net.URL;
+import java.util.Enumeration;
+
 /**
  * MediaWall 大屏播放端 Android 壳。
- * 全屏横屏沉浸式 WebView，加载后台服务的 /screen?code=xxx。
- * 首次启动或双击返回键进入设置页，可配置服务器地址与设备码。
+ * 启动首页为「点秀风格」设备信息卡片页（assets/info.html），
+ * 点「进入大屏」后加载后台服务的 /screen?code=xxx 全屏播放。
+ * 双击返回键：大屏页返回信息页，信息页退出应用。
  */
 public class MainActivity extends Activity {
     private static final String TAG = "MediaWall";
@@ -40,7 +59,8 @@ public class MainActivity extends Activity {
     private static final String DEFAULT_SERVER = "http://192.168.1.100:8787";
 
     private FrameLayout root;
-    private WebView webView;
+    private WebView webView;      // 大屏播放
+    private WebView infoWebView;  // 启动信息页
     private LinearLayout configView;
     private LinearLayout errorView;
     private FrameLayout customVideoContainer;
@@ -49,7 +69,9 @@ public class MainActivity extends Activity {
     private EditText edtServer, edtCode;
     private String server = "", code = "";
     private long lastBackAt = 0;
-    private boolean inConfig = false;
+    private boolean inInfo = true;
+    private boolean lastConnected = false;
+    private String lastStateJson = "null";
     private final Handler handler = new Handler();
 
     @Override
@@ -63,22 +85,202 @@ public class MainActivity extends Activity {
         setContentView(root);
 
         buildWebView();
+        buildInfoWebView();
         buildConfigView();
         buildErrorView();
 
         SharedPreferences sp = getSharedPreferences(PREF, Context.MODE_PRIVATE);
         server = sp.getString(KEY_SERVER, "");
         code = sp.getString(KEY_CODE, "");
-        if (TextUtils.isEmpty(server)) {
-            showConfig();
-        } else {
-            edtServer.setText(server);
-            edtCode.setText(code);
-            loadScreen();
-        }
+        edtServer.setText(server);
+        edtCode.setText(code);
+        showInfo();
         applyImmersive();
     }
 
+    /* ---------------- 信息页 WebView ---------------- */
+    private void buildInfoWebView() {
+        infoWebView = new WebView(this);
+        infoWebView.setBackgroundColor(Color.parseColor("#071A3A"));
+        WebSettings ws = infoWebView.getSettings();
+        ws.setJavaScriptEnabled(true);
+        ws.setDomStorageEnabled(true);
+        ws.setAllowFileAccess(true);
+        ws.setAllowContentAccess(true);
+        ws.setUseWideViewPort(true);
+        ws.setLoadWithOverviewMode(true);
+        infoWebView.addJavascriptInterface(new NativeBridge(), "MediaWallNative");
+        infoWebView.setWebViewClient(new WebViewClient());
+        root.addView(infoWebView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    private class NativeBridge {
+        @JavascriptInterface
+        public String getInfo() {
+            try {
+                JSONObject o = new JSONObject();
+                o.put("server", server);
+                o.put("code", code);
+                o.put("deviceNo", code);
+                o.put("merchant", "默认商户");
+                o.put("appVersion", appVersion());
+                o.put("h5Ver", "1.0");
+                o.put("networkName", wifiName());
+                o.put("ip", localIp());
+                o.put("netConnected", isNetworkOnline());
+                o.put("sysRes", sysResolution());
+                o.put("webRes", infoWebView.getWidth() + "×" + infoWebView.getHeight());
+                double[] st = storageGB();
+                o.put("storageFreeGB", st[0]);
+                o.put("storageTotalGB", st[1]);
+                o.put("serverConnected", lastConnected);
+                return o.toString();
+            } catch (Exception e) {
+                Log.w(TAG, "getInfo err: " + e.getMessage());
+                return "{}";
+            }
+        }
+
+        @JavascriptInterface
+        public String getState() { return lastStateJson; }
+
+        @JavascriptInterface
+        public boolean isConnected() { return lastConnected; }
+
+        /** 后台线程拉取服务器连通状态与当前节目，回推给信息页 */
+        @JavascriptInterface
+        public void refreshAsync() {
+            new Thread(() -> {
+                boolean ok = false;
+                String stateJson = "null";
+                if (!TextUtils.isEmpty(server)) {
+                    try {
+                        String url = server + "/api/state" + (TextUtils.isEmpty(code) ? "" : "?code=" + code);
+                        HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
+                        conn.setConnectTimeout(2500);
+                        conn.setReadTimeout(2500);
+                        conn.setRequestMethod("GET");
+                        int rc = conn.getResponseCode();
+                        if (rc == 200) {
+                            BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"));
+                            StringBuilder sb = new StringBuilder();
+                            String line;
+                            while ((line = br.readLine()) != null) sb.append(line);
+                            br.close();
+                            String body = sb.toString();
+                            if (!body.contains("\"error\"")) {
+                                ok = true;
+                                stateJson = new JSONObject(body).toString();
+                            }
+                        }
+                        conn.disconnect();
+                    } catch (Exception e) {
+                        Log.d(TAG, "state fetch: " + e.getMessage());
+                    }
+                }
+                lastConnected = ok;
+                lastStateJson = stateJson;
+                final String s = stateJson;
+                runOnUiThread(() -> {
+                    try {
+                        if (inInfo && infoWebView != null) {
+                            infoWebView.evaluateJavascript("window.onNativeInfo && window.onNativeInfo(" + getInfo() + ")", null);
+                            infoWebView.evaluateJavascript("window.onNativeState && window.onNativeState(" + s + ")", null);
+                        }
+                    } catch (Exception e) { Log.w(TAG, "eval err: " + e.getMessage()); }
+                });
+            }).start();
+        }
+
+        @JavascriptInterface
+        public void enterScreen() {
+            runOnUiThread(() -> {
+                if (TextUtils.isEmpty(server)) { showInfo(); return; }
+                loadScreen();
+            });
+        }
+
+        @JavascriptInterface
+        public void saveConfig(String s, String c) {
+            runOnUiThread(() -> {
+                String sv = s == null ? "" : s.trim();
+                while (sv.endsWith("/")) sv = sv.substring(0, sv.length() - 1);
+                if (!sv.startsWith("http://") && !sv.startsWith("https://")) sv = "http://" + sv;
+                server = sv;
+                code = c == null ? "" : c.trim();
+                getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
+                        .putString(KEY_SERVER, server).putString(KEY_CODE, code).apply();
+                edtServer.setText(server);
+                edtCode.setText(code);
+                hideError();
+                loadScreen();
+            });
+        }
+    }
+
+    private String appVersion() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception e) { return "1.0.0"; }
+    }
+
+    private String wifiName() {
+        try {
+            WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            if (wm != null) {
+                WifiInfo wi = wm.getConnectionInfo();
+                if (wi != null && wi.getSSID() != null) {
+                    String ssid = wi.getSSID().replace("\"", "");
+                    if (!ssid.equals("<unknown ssid>") && !ssid.isEmpty()) return ssid;
+                }
+            }
+        } catch (Exception e) {}
+        return "局域网";
+    }
+
+    private String localIp() {
+        try {
+            Enumeration<NetworkInterface> en = NetworkInterface.getNetworkInterfaces();
+            while (en != null && en.hasMoreElements()) {
+                NetworkInterface ni = en.nextElement();
+                if (ni.isLoopback() || !ni.isUp()) continue;
+                Enumeration<InetAddress> adds = ni.getInetAddresses();
+                while (adds.hasMoreElements()) {
+                    InetAddress a = adds.nextElement();
+                    if (a instanceof Inet4Address && !a.isLoopbackAddress()) return a.getHostAddress();
+                }
+            }
+        } catch (Exception e) {}
+        return "--";
+    }
+
+    private boolean isNetworkOnline() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            NetworkInfo ni = cm != null ? cm.getActiveNetworkInfo() : null;
+            return ni != null && ni.isConnected();
+        } catch (Exception e) { return false; }
+    }
+
+    private String sysResolution() {
+        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        return dm.widthPixels + "×" + dm.heightPixels;
+    }
+
+    private double[] storageGB() {
+        double free = 0, total = 0;
+        try {
+            StatFs sf = new StatFs(Environment.getDataDirectory().getPath());
+            long bs = sf.getBlockSizeLong(), cnt = sf.getBlockCountLong(), avail = sf.getAvailableBlocksLong();
+            total = cnt * bs / (1024.0 * 1024.0 * 1024.0);
+            free = avail * bs / (1024.0 * 1024.0 * 1024.0);
+        } catch (Exception e) {}
+        if (total <= 0) { total = 64; free = 32; }
+        return new double[]{free, total};
+    }
+
+    /* ---------------- 大屏播放 WebView ---------------- */
     private void buildWebView() {
         webView = new WebView(this);
         webView.setBackgroundColor(Color.BLACK);
@@ -136,6 +338,7 @@ public class MainActivity extends Activity {
         });
         root.addView(webView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        webView.setVisibility(View.GONE);
     }
 
     private void buildConfigView() {
@@ -143,48 +346,38 @@ public class MainActivity extends Activity {
         configView.setOrientation(LinearLayout.VERTICAL);
         configView.setBackgroundColor(Color.parseColor("#0F172A"));
         configView.setPadding(dp(36), dp(28), dp(36), dp(28));
-        int pad = dp(12);
-
         TextView title = new TextView(this);
         title.setText(R.string.cfg_title);
         title.setTextColor(Color.WHITE);
         title.setTextSize(24);
         title.setTypeface(null, android.graphics.Typeface.BOLD);
-        ((LinearLayout) configView).addView(title);
-
+        configView.addView(title);
         TextView hint = new TextView(this);
         hint.setText(R.string.cfg_hint);
         hint.setTextColor(Color.parseColor("#94A3B8"));
         hint.setTextSize(13);
         hint.setPadding(0, dp(4), 0, dp(20));
-        ((LinearLayout) configView).addView(hint);
-
-        TextView lbServer = label(R.string.cfg_server);
-        ((LinearLayout) configView).addView(lbServer);
+        configView.addView(hint);
+        configView.addView(label(R.string.cfg_server));
         edtServer = input(DEFAULT_SERVER, "http://192.168.1.100:8787");
-        ((LinearLayout) configView).addView(edtServer, new LinearLayout.LayoutParams(
+        configView.addView(edtServer, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
         TextView help = new TextView(this);
         help.setText(R.string.cfg_help);
         help.setTextColor(Color.parseColor("#64748B"));
         help.setTextSize(11);
         help.setPadding(0, dp(4), 0, dp(14));
-        ((LinearLayout) configView).addView(help);
-
-        TextView lbCode = label(R.string.cfg_code);
-        ((LinearLayout) configView).addView(lbCode);
+        configView.addView(help);
+        configView.addView(label(R.string.cfg_code));
         edtCode = input("", "留空则自动申领设备码（推荐）");
-        ((LinearLayout) configView).addView(edtCode, new LinearLayout.LayoutParams(
+        configView.addView(edtCode, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
         TextView note = new TextView(this);
         note.setText(R.string.cfg_note);
         note.setTextColor(Color.parseColor("#94A3B8"));
         note.setTextSize(12);
         note.setPadding(0, dp(14), 0, dp(18));
-        ((LinearLayout) configView).addView(note);
-
+        configView.addView(note);
         Button btn = new Button(this);
         btn.setText(R.string.cfg_enter);
         btn.setTextColor(Color.WHITE);
@@ -202,7 +395,7 @@ public class MainActivity extends Activity {
             hideError();
             loadScreen();
         });
-        ((LinearLayout) configView).addView(btn, new LinearLayout.LayoutParams(
+        configView.addView(btn, new LinearLayout.LayoutParams(
                 dp(200), ViewGroup.LayoutParams.WRAP_CONTENT));
         root.addView(configView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -236,15 +429,14 @@ public class MainActivity extends Activity {
         errorView.setOrientation(LinearLayout.VERTICAL);
         errorView.setGravity(Gravity.CENTER);
         errorView.setBackgroundColor(Color.parseColor("#080D18"));
-        ((LinearLayout) errorView).addView(labelCenter(R.string.err_title));
+        errorView.addView(labelCenter(R.string.err_title));
         TextView sub = new TextView(this);
         sub.setText("请确认后台服务已启动，且手机/电视与后台在同一网络");
         sub.setTextColor(Color.parseColor("#94A3B8"));
         sub.setTextSize(13);
         sub.setGravity(Gravity.CENTER);
         sub.setPadding(0, dp(8), 0, dp(24));
-        ((LinearLayout) errorView).addView(sub);
-
+        errorView.addView(sub);
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER);
@@ -255,7 +447,7 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         sp.setMargins(dp(12), 0, 0, 0);
         row.addView(setting, sp);
-        ((LinearLayout) errorView).addView(row);
+        errorView.addView(row);
         root.addView(errorView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         errorView.setVisibility(View.GONE);
@@ -282,33 +474,47 @@ public class MainActivity extends Activity {
     }
 
     private void loadScreen() {
-        inConfig = false;
+        inInfo = false;
         configView.setVisibility(View.GONE);
+        infoWebView.setVisibility(View.GONE);
+        webView.setVisibility(View.VISIBLE);
         String url = server + "/screen" + (TextUtils.isEmpty(code) ? "" : "?code=" + code);
         Log.d(TAG, "load " + url);
         hideError();
         webView.loadUrl(url);
     }
 
+    private void showInfo() {
+        inInfo = true;
+        hideError();
+        configView.setVisibility(View.GONE);
+        webView.setVisibility(View.GONE);
+        infoWebView.setVisibility(View.VISIBLE);
+        infoWebView.loadUrl("file:///android_asset/info.html");
+        applyImmersive();
+        handler.postDelayed(() -> {
+            if (inInfo) infoWebView.evaluateJavascript("window.MediaWallNative && window.MediaWallNative.refreshAsync()", null);
+        }, 300);
+    }
+
     private void showConfig() {
-        inConfig = true;
         hideError();
         edtServer.setText(server);
         edtCode.setText(code);
         configView.setVisibility(View.VISIBLE);
+        infoWebView.setVisibility(View.GONE);
         webView.setVisibility(View.GONE);
+        inInfo = false;
         applyImmersive();
     }
 
     private void showError() {
-        if (inConfig) return;
-        errorView.setVisibility(View.VISIBLE);
+        if (!inInfo) errorView.setVisibility(View.VISIBLE);
         webView.setVisibility(View.GONE);
     }
 
     private void hideError() {
         if (errorView != null) errorView.setVisibility(View.GONE);
-        if (webView != null) webView.setVisibility(View.VISIBLE);
     }
 
     private int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
@@ -335,15 +541,15 @@ public class MainActivity extends Activity {
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_BACK) {
             long now = System.currentTimeMillis();
-            if (inConfig) {
-                // 设置页：双击返回退出应用
+            if (inInfo) {
+                // 信息页：双击返回退出应用
                 if (now - lastBackAt < 1500) { finish(); }
                 else { lastBackAt = now; Toast.makeText(this, "再按一次退出", Toast.LENGTH_SHORT).show(); }
                 return true;
             }
-            // 大屏页：双击返回进入设置
-            if (now - lastBackAt < 1500) { lastBackAt = now; showConfig(); }
-            else { lastBackAt = now; Toast.makeText(this, "再按一次进入设置", Toast.LENGTH_SHORT).show(); }
+            // 大屏页：双击返回信息页
+            if (now - lastBackAt < 1500) { lastBackAt = now; showInfo(); }
+            else { lastBackAt = now; Toast.makeText(this, "再按一次返回设备信息页", Toast.LENGTH_SHORT).show(); }
             return true;
         }
         return super.onKeyDown(keyCode, event);
@@ -353,6 +559,7 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         if (customVideoView != null) { root.removeView(customVideoView); customVideoView = null; }
         if (webView != null) { webView.destroy(); }
+        if (infoWebView != null) { infoWebView.destroy(); }
         super.onDestroy();
     }
 }
