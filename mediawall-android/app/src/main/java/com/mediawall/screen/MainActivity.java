@@ -56,7 +56,9 @@ public class MainActivity extends Activity {
     private static final String PREF = "mw_config";
     private static final String KEY_SERVER = "server";
     private static final String KEY_CODE = "code";
+    private static final String KEY_DEVICE_CODE = "device_code";
     private static final String DEFAULT_SERVER = "http://192.168.1.100:8787";
+    private static final String CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
     private FrameLayout root;
     private WebView webView;      // 大屏播放
@@ -68,9 +70,12 @@ public class MainActivity extends Activity {
     private WebChromeClient.CustomViewCallback customViewCallback;
     private EditText edtServer, edtCode;
     private String server = "", code = "";
+    private String deviceCode = ""; // 本机唯一永久设备码，首次启动生成并永久保存
     private long lastBackAt = 0;
     private boolean inInfo = true;
     private boolean lastConnected = false;
+    private boolean lastRegistered = false;
+    private boolean lastDisabled = false;
     private String lastStateJson = "null";
     private final Handler handler = new Handler();
 
@@ -91,11 +96,28 @@ public class MainActivity extends Activity {
 
         SharedPreferences sp = getSharedPreferences(PREF, Context.MODE_PRIVATE);
         server = sp.getString(KEY_SERVER, "");
-        code = sp.getString(KEY_CODE, "");
+        deviceCode = ensureDeviceCode(sp);
+        code = deviceCode; // 大屏始终使用本机永久设备码
         edtServer.setText(server);
         edtCode.setText(code);
         showInfo();
         applyImmersive();
+    }
+
+    /** 生成并永久保存本机唯一设备码：MW-XXXX-XXXX（安全随机，首次生成后不再变化） */
+    private String ensureDeviceCode(SharedPreferences sp) {
+        String existing = sp.getString(KEY_DEVICE_CODE, "");
+        if (existing != null && existing.matches("^MW-[A-Z2-9]{4}-[A-Z2-9]{4}$")) return existing;
+        java.security.SecureRandom rnd = new java.security.SecureRandom();
+        StringBuilder sb = new StringBuilder("MW-");
+        for (int i = 0; i < 8; i++) {
+            if (i == 4) sb.append('-');
+            sb.append(CODE_CHARS.charAt(rnd.nextInt(CODE_CHARS.length())));
+        }
+        String generated = sb.toString();
+        sp.edit().putString(KEY_DEVICE_CODE, generated).apply();
+        Log.d(TAG, "generated permanent device code: " + generated);
+        return generated;
     }
 
     /* ---------------- 信息页 WebView ---------------- */
@@ -135,6 +157,8 @@ public class MainActivity extends Activity {
                 o.put("storageFreeGB", st[0]);
                 o.put("storageTotalGB", st[1]);
                 o.put("serverConnected", lastConnected);
+                o.put("registered", lastRegistered);
+                o.put("disabled", lastDisabled);
                 return o.toString();
             } catch (Exception e) {
                 Log.w(TAG, "getInfo err: " + e.getMessage());
@@ -169,10 +193,15 @@ public class MainActivity extends Activity {
                             while ((line = br.readLine()) != null) sb.append(line);
                             br.close();
                             String body = sb.toString();
-                            if (!body.contains("\"error\"")) {
-                                ok = true;
-                                stateJson = new JSONObject(body).toString();
-                            }
+                            JSONObject jo = new JSONObject(body);
+                            ok = true;
+                            lastRegistered = true;
+                            lastDisabled = "停用".equals(jo.optString("status")) || jo.optBoolean("disabled");
+                            stateJson = jo.toString();
+                        } else if (rc == 404) {
+                            ok = true; // 服务器在线但设备码尚未注册
+                            lastRegistered = false;
+                            lastDisabled = false;
                         }
                         conn.disconnect();
                     } catch (Exception e) {
@@ -208,7 +237,7 @@ public class MainActivity extends Activity {
                 while (sv.endsWith("/")) sv = sv.substring(0, sv.length() - 1);
                 if (!sv.startsWith("http://") && !sv.startsWith("https://")) sv = "http://" + sv;
                 server = sv;
-                code = c == null ? "" : c.trim();
+                code = deviceCode; // 永久设备码不可修改
                 getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
                         .putString(KEY_SERVER, server).putString(KEY_CODE, code).apply();
                 edtServer.setText(server);
@@ -369,7 +398,9 @@ public class MainActivity extends Activity {
         help.setPadding(0, dp(4), 0, dp(14));
         configView.addView(help);
         configView.addView(label(R.string.cfg_code));
-        edtCode = input("", "留空则自动申领设备码（推荐）");
+        edtCode = input("", "本机永久设备码");
+        edtCode.setEnabled(false);
+        edtCode.setFocusable(false);
         configView.addView(edtCode, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         TextView note = new TextView(this);
@@ -389,7 +420,7 @@ public class MainActivity extends Activity {
             while (s.endsWith("/")) s = s.substring(0, s.length() - 1);
             if (!s.startsWith("http://") && !s.startsWith("https://")) s = "http://" + s;
             server = s;
-            code = edtCode.getText().toString().trim();
+            code = deviceCode; // 永久设备码不可修改
             getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
                     .putString(KEY_SERVER, server).putString(KEY_CODE, code).apply();
             hideError();

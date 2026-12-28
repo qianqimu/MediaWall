@@ -191,10 +191,10 @@ input[type=checkbox]{width:auto}
 
     <!-- devices -->
     <div class="panel" id="devices">
-      <div class="head"><div><h2>设备管理</h2><p class="sub">每台设备由唯一设备码标识，勾选后可推送</p></div><div><button class="btn" id="btnAddDev" onclick="createDevice()">+ 新增设备</button> <button class="btn primary" onclick="go('push')">推送到选中设备</button></div></div>
+      <div class="head"><div><h2>设备管理</h2><p class="sub">设备 APP 启动后自动生成唯一永久设备码并显示在首页；在此凭设备码注册、设置屏幕参数与位置，可停用或删除设备</p></div><div><button class="btn" id="btnAddDev" onclick="createDevice()">+ 新增设备</button> <button class="btn primary" onclick="go('push')">推送到选中设备</button></div></div>
       <div class="toolbar"><input id="devSearch" placeholder="搜索设备码 / 名称" oninput="renderDevices()"/><select id="devGroupFilter" onchange="renderDevices()" style="min-width:140px"><option value="">全部分组</option></select><button class="btn sm" onclick="selectGroupDevices()">选中筛选结果</button><span id="selHint" style="color:var(--muted)"></span></div>
-      <table><thead><tr><th>设备码</th><th>名称</th><th>分组</th><th>屏幕参数</th><th>状态</th><th>当前节目</th><th>最近心跳</th><th>操作</th></tr></thead><tbody id="devBody"></tbody></table>
-      <div class="note">新设备首次打开 <code>/screen</code> 会自动申领设备码并进入「待绑定」状态；在列表中点击「绑定」即可下发节目。按分组筛选后可一键全选，方便整组推送或排期。</div>
+      <table><thead><tr><th>设备码</th><th>名称</th><th>分组</th><th>位置</th><th>屏幕参数</th><th>状态</th><th>当前节目</th><th>最近心跳</th><th>操作</th></tr></thead><tbody id="devBody"></tbody></table>
+      <div class="note">设备 APP 首次启动自动生成唯一永久设备码并展示在首页；在此点「新增设备」填入该设备码、名称、屏幕参数与安装位置即可注册。注册后设备连接后台自动上线并拉取节目；可随时「停用」或「删除」设备。按分组筛选后可一键全选，方便整组推送或排期。</div>
     </div>
 
     <!-- assets -->
@@ -460,10 +460,12 @@ input[type=checkbox]{width:auto}
   <div class="modal" style="width:min(600px,100%)">
     <div class="modal-head"><h3 id="devMaskTitle">新增设备</h3><button class="btn sm" onclick="closeDevModal()">关闭 ✕</button></div>
     <div class="modal-body">
+      <div class="field"><label>设备码（设备 APP 首页自动生成，必填且唯一）</label><input id="dvCode" type="text" placeholder="例如：MW-7K3P-9Q2M" style="font-family:monospace;letter-spacing:1px;text-transform:uppercase"/></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
         <div class="field"><label>设备名称</label><input id="dvName" type="text" placeholder="例如：门店大屏"/></div>
         <div class="field"><label>所属分组</label><input id="dvGroup" type="text" placeholder="例如：华东-上海"/></div>
       </div>
+      <div class="field"><label>安装位置</label><input id="dvLocation" type="text" placeholder="例如：一楼大厅 / 3号门店入口"/></div>
       <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
         <div class="field"><label>屏幕比例</label>
           <select id="dvRatio" onchange="onRatioChange('dv')"><option value="19:9">19:9</option><option value="21:9">21:9</option><option value="16:9">16:9</option><option value="16:10">16:10</option><option value="4:3">4:3</option><option value="3:2">3:2</option><option value="1:1">1:1</option><option value="9:16">9:16</option><option value="3:4">3:4</option><option value="9:19.5">9:19.5</option><option value="custom">自定义</option></select>

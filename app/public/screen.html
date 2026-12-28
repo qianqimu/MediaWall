@@ -133,8 +133,12 @@ body.idle .urgent-banner{opacity:0}
   <div class="bottom" id="bottom"><div class="dots" id="dots"></div><div class="progress"><b id="bar"></b></div><div class="next" id="nextText"></div></div>
 
   <div class="overlay bind" id="bindOverlay">
-    <div class="txt"><div class="kicker">DEVICE BINDING</div><h2>等待后台绑定</h2><p>请在管理后台「设备管理」中输入下方设备码完成绑定，绑定后自动拉取节目。</p><div class="bigcode" id="bindCode">MW-7K3P-9Q2M</div></div>
+    <div class="txt"><div class="kicker">DEVICE REGISTRATION</div><h2>等待后台注册</h2><p>本设备码为设备唯一永久标识。请在管理后台「设备管理」→「新增设备」中填入下方设备码完成注册，注册后自动拉取节目。</p><div class="bigcode" id="bindCode">MW-7K3P-9Q2M</div></div>
     <div class="qr" id="qr"></div>
+  </div>
+  <div class="overlay bind" id="disabledOverlay">
+    <div class="txt"><div class="kicker">DEVICE DISABLED</div><h2>设备已停用</h2><p>该设备已被管理员停用，节目暂停播放。如需恢复，请在管理后台「设备管理」中启用本设备。</p><div class="bigcode" id="disabledCode">MW-7K3P-9Q2M</div></div>
+    <div class="qr" id="qr3"></div>
   </div>
   <div class="overlay offline" id="offlineOverlay">
     <div class="txt"><div class="kicker">OFFLINE MODE</div><h2>离线待机</h2><p>网络连接中断，恢复联网后将自动同步最新节目。</p><div class="bigcode" id="offCode">MW-7K3P-9Q2M</div></div>

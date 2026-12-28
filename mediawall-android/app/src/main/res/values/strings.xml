@@ -2,12 +2,12 @@
 <resources>
     <string name="app_name">MediaWall 大屏</string>
     <string name="cfg_title">连接大屏服务</string>
-    <string name="cfg_hint">输入后台服务地址与设备码后进入大屏展示</string>
+    <string name="cfg_hint">输入后台服务地址，设备码由本机自动生成且永久不变</string>
     <string name="cfg_server">服务器地址</string>
-    <string name="cfg_code">设备码</string>
+    <string name="cfg_code">本机永久设备码（自动生成）</string>
     <string name="cfg_enter">进入大屏</string>
     <string name="cfg_help">示例：http://192.168.1.100:8787</string>
-    <string name="cfg_note">首次使用请修改服务器地址为运行后台的电脑 IP；设备码与后台「设备管理」中一致。</string>
+    <string name="cfg_note">设备码由 APP 首次启动自动生成并永久保存，请在管理后台「新增设备」中填入此码完成注册。</string>
     <string name="err_title">无法连接服务器</string>
     <string name="err_retry">重试</string>
     <string name="err_settings">修改设置</string>

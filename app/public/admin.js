@@ -122,17 +122,18 @@
       const pl = db.playlists.find(p => p.id === d.playlistId);
       return `<tr class="${selected.has(d.code) ? 'sel' : ''}">
         <td><input type="checkbox" ${selected.has(d.code) ? 'checked' : ''} onchange="toggleDev('${d.code}',this.checked)"/> <span class="code">${d.code}</span></td>
-        <td>${d.name}</td><td>${d.group}</td>
+        <td>${d.name}</td><td>${d.group || '未分组'}</td><td style="color:var(--muted)">${d.location || '—'}</td>
         <td style="font-size:11px;color:var(--muted)">${screenLabel(d)}</td>
         <td>${status(d.status)}</td><td>${pl ? pl.name + ' v' + pl.version : '—'}</td>
         <td>${d.lastHeartbeat ? new Date(d.lastHeartbeat).toLocaleTimeString('zh-CN') : '—'}</td>
         <td><button class="btn sm" onclick="openScreen('${d.code}')">大屏</button>
-            ${d.status === '待绑定' ? `<button class="btn sm primary" onclick="bindDev('${d.code}')">绑定</button>` : ''}
+            <button class="btn sm" onclick="toggleDevStatus('${d.code}')">${d.status === '停用' ? '启用' : '停用'}</button>
             <button class="btn sm" onclick="openCtrl('${d.code}')">控制</button>
             <button class="btn sm" onclick="remoteCmd('${d.code}','RELOAD','重新加载')">重载</button>
             <button class="btn sm" onclick="previewDevice('${d.code}')">画面</button>
-            <button class="btn sm" onclick="editDev('${d.code}')">设置</button></td></tr>`;
-    }).join('') || '<tr><td colspan="8" style="text-align:center;color:var(--muted)">无匹配设备</td></tr>';
+            <button class="btn sm" onclick="editDev('${d.code}')">设置</button>
+            <button class="btn sm" onclick="delDev('${d.code}')" style="color:#f87171">删除</button></td></tr>`;
+    }).join('') || '<tr><td colspan="9" style="text-align:center;color:var(--muted)">无匹配设备</td></tr>';
     $('#selHint').textContent = '已选中 ' + selected.size + ' 台';
   }
   window.renderDevices = renderDevices;
@@ -218,18 +219,21 @@
     }
   };
 
-  let devModalCode = null, devModalBind = false;
+  let devModalCode = null;
   window.closeDevModal = () => $('#devMask').classList.remove('show');
-  window.createDevice = () => openDevModal(null, false);
-  window.bindDev = code => openDevModal(code, true);
-  window.editDev = code => openDevModal(code, false);
-  function openDevModal(code, isBind) {
-    devModalCode = code; devModalBind = !!isBind;
+  window.createDevice = () => openDevModal(null);
+  window.editDev = code => openDevModal(code);
+  function openDevModal(code) {
+    devModalCode = code || null;
     const d = code ? db.devices.find(x => x.code === code) : null;
-    $('#devMaskTitle').textContent = code ? (isBind ? '绑定设备 · ' + code : '设备设置 · ' + code) : '新增设备';
-    $('#devSaveBtn').textContent = code ? (isBind ? '绑定并保存' : '保存') : '新增并绑定';
+    $('#devMaskTitle').textContent = code ? '设备设置 · ' + code : '新增设备（凭设备码注册）';
+    $('#devSaveBtn').textContent = code ? '保存' : '注册设备';
+    $('#dvCode').value = d ? d.code : '';
+    $('#dvCode').readOnly = !!code;
+    $('#dvCode').style.opacity = code ? '0.6' : '';
     $('#dvName').value = d ? d.name : '门店大屏';
-    $('#dvGroup').value = d ? d.group : '未分组';
+    $('#dvGroup').value = d ? (d.group || '未分组') : '未分组';
+    $('#dvLocation').value = d ? (d.location || '') : '';
     $('#dvFallback').innerHTML = '<option value="">默认（第一个节目）</option>' + db.playlists.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
     $('#dvFallback').value = d?.fallbackPlaylistId || '';
     $('#dvOverride').value = d?.manualOverrideMin ?? 60;
@@ -240,24 +244,38 @@
     const body = {
       name: $('#dvName').value.trim() || '门店大屏',
       group: $('#dvGroup').value.trim() || '未分组',
+      location: $('#dvLocation').value.trim(),
       fallbackPlaylistId: $('#dvFallback').value,
       manualOverrideMin: Number($('#dvOverride').value) || 0,
       ...readScreenFields('dv')
     };
     try {
-      if (devModalCode && devModalBind) {
-        await post('/api/device/bind', { code: devModalCode, ...body });
-        toast('设备已绑定：' + devModalCode);
-      } else if (devModalCode) {
+      if (devModalCode) {
         await post('/api/device/update', { code: devModalCode, ...body });
         toast('设备设置已保存');
       } else {
-        const r = await post('/api/device/activate', body);
-        await post('/api/device/bind', { code: r.code, ...body });
-        toast('新设备已添加：' + r.code);
+        const code = ($('#dvCode').value || '').trim().toUpperCase();
+        if (!code) return toast('请填写设备 APP 首页显示的设备码');
+        await post('/api/device/register', { code, ...body });
+        toast('设备已注册：' + code + '，等待 APP 连接后自动上线');
       }
       closeDevModal(); await load();
     } catch (e) { toast('保存失败：' + e.message); }
+  };
+  window.delDev = async code => {
+    if (!confirm('确定删除设备 ' + code + '？删除后该设备 APP 将显示「等待后台注册」，需重新凭设备码注册。')) return;
+    try { await post('/api/device/delete', { code }); toast('设备已删除：' + code); await load(); }
+    catch (e) { toast('删除失败：' + e.message); }
+  };
+  window.toggleDevStatus = async code => {
+    const d = db.devices.find(x => x.code === code);
+    if (!d) return;
+    const disable = d.status !== '停用';
+    try {
+      await post('/api/device/status', { code, disabled: disable });
+      toast(disable ? '设备已停用：' + code : '设备已启用：' + code);
+      await load();
+    } catch (e) { toast('操作失败：' + e.message); }
   };
   $('#devMask').addEventListener('click', e => { if (e.target.id === 'devMask') closeDevModal(); });
 

@@ -702,13 +702,15 @@
 
   async function boot() {
     if (!code) {
-      const r = await post('/api/device/activate', {});
-      code = r.code; localStorage.setItem('mw_code', code);
-      location.href = '/screen?code=' + encodeURIComponent(code);
+      // 设备码由设备 APP 首次启动生成并永久保存，通过 /screen?code= 传入；不再由服务器自动申领
+      $('#codeText').textContent = '未获取设备码';
+      $('#bindCode').textContent = '请在设备 APP 首页查看设备码';
+      $('#bindOverlay').classList.add('show');
       return;
     }
     $('#codeText').textContent = code; $('#bindCode').textContent = code; $('#offCode').textContent = code;
-    drawQR($('#qr')); drawQR($('#qr2'));
+    $('#disabledCode').textContent = code;
+    drawQR($('#qr')); drawQR($('#qr2')); drawQR($('#qr3'));
     // 注册 Service Worker，缓存媒体资源供断网续播
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
     wake();
@@ -722,26 +724,37 @@
   }
   async function heartbeat() {
     try {
-      await post('/api/device/heartbeat', { code });
+      const r = await post('/api/device/heartbeat', { code });
+      if (r.disabled) { $('#disabledOverlay').classList.add('show'); $('#bindOverlay').classList.remove('show'); return; }
       setOnline(true);
       if ($('#bindOverlay').classList.contains('show')) refresh(false);
-    } catch (e) { setOnline(false); if (!state?.playlist) playCached(); }
+    } catch (e) {
+      // 404 = 设备码未在后台注册；其它 = 网络中断
+      if (e && String(e.message).includes('404')) { $('#bindOverlay').classList.add('show'); setOnline(true); }
+      else { setOnline(false); if (!state?.playlist) playCached(); }
+    }
   }
+  let unregistered = false;
   async function refresh(force) {
+    if (!code) return;
     try {
       const s = await api('/api/state?code=' + encodeURIComponent(code));
-      state = s; setOnline(true);
+      state = s; setOnline(true); unregistered = false;
       if (s.ctrl) ctrl = s.ctrl;
       if (s.playlist) saveOfflineState(s);
-      $('#bindOverlay').classList.toggle('show', s.status === '待绑定');
-      if (s.status !== '待绑定' && s.status !== '离线') $('#offlineOverlay').classList.remove('show');
+      const disabled = s.status === '停用' || s.disabled;
+      $('#disabledOverlay').classList.toggle('show', disabled);
+      $('#bindOverlay').classList.remove('show');
+      if (disabled) { players.forEach(p => p.cleanup()); if (currentPl) { currentPl = null; } $('#stage').innerHTML = ''; $('#stageBg').style.cssText = ''; $('#caption').classList.remove('hide'); $('#capTitle').textContent = '设备已停用'; $('#capSub').textContent = '请联系管理员在后台启用'; $('#bottom').classList.remove('show'); }
+      if (!disabled && s.status !== '离线') $('#offlineOverlay').classList.remove('show');
       const key = s.playlist ? s.playlist.id + ':' + s.playlist.version : 'none';
-      if (force || key !== playlistKey) {
+      if (!disabled && (force || key !== playlistKey)) {
         const changedByPush = !force && key !== playlistKey;
         playlistKey = key;
         renderPlaylist(s.playlist, force);
         if (changedByPush) wake();
       }
+      if (disabled) { hideUrgent(); return; }
       if (s.urgent) showUrgent(s.urgent); else hideUrgent();
       if (s.pending) {
         await post('/api/device/ack', { code, commandId: s.pending.commandId, status: 'SUCCESS' });
@@ -751,6 +764,14 @@
         return;
       }
     } catch (e) {
+      if (e && String(e.message).includes('404')) {
+        // 设备码尚未在后台注册
+        unregistered = true;
+        $('#bindOverlay').classList.add('show');
+        $('#disabledOverlay').classList.remove('show');
+        setOnline(true);
+        return;
+      }
       setOnline(false);
       if (!state || !state.playlist) playCached(); // 断网且无在线节目时，用缓存节目续播
     }
@@ -766,6 +787,15 @@
           await refresh(false);
         } else if (msg.type === 'BOUND') {
           await refresh(true);
+        } else if (msg.type === 'DISABLED') {
+          await refresh(true);
+        } else if (msg.type === 'ENABLED') {
+          $('#disabledOverlay').classList.remove('show');
+          await refresh(true);
+        } else if (msg.type === 'REMOVED') {
+          unregistered = true;
+          $('#bindOverlay').classList.add('show');
+          $('#disabledOverlay').classList.remove('show');
         } else if (msg.type === 'URGENT') {
           if (msg.urgent) showUrgent(msg.urgent); else hideUrgent();
         } else if (msg.type === 'SNAPSHOT_REQUEST') {

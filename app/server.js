@@ -24,6 +24,9 @@ function makeCode() {
   const seg = () => Array.from({ length: 4 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
   return 'MW-' + seg() + '-' + seg();
 }
+function normalizeCode(raw) {
+  return String(raw || '').trim().toUpperCase().replace(/\s+/g, '');
+}
 function defaults() {
   return {
     assets: [
@@ -331,6 +334,7 @@ function setDeviceUrgent(d, raw, legacyText, legacySeconds) {
 function stateFor(code) {
   const d = findDevice(code);
   if (!d) return null;
+  if (d.status === '停用') return { code: d.code, name: d.name, status: '停用', disabled: true, version: d.version, seq: d.seq, playlist: null, urgent: null, pending: null, ctrl: ext.deviceCtrl(d), serverTime: Date.now() };
   const pl = db.playlists.find(p => p.id === d.playlistId) || db.playlists[0];
   return {
     code: d.code, name: d.name, status: d.status, version: d.version, seq: d.seq,
@@ -417,7 +421,7 @@ function pushToDevices(targets, playlistId, opts = {}) {
   if (db.tasks.length > 100) db.tasks.length = 100;
   targets.forEach(code => {
     const d = findDevice(code);
-    if (!d) return;
+    if (!d || d.status === '停用') return;
     d.seq += 1;
     d.pending = { commandId, playlistId: pl.id, version: pl.version, priority, seq: d.seq, source };
     if (opts.urgent) setDeviceUrgent(d, opts.urgent, opts.urgentText, opts.urgentSeconds);
@@ -431,6 +435,7 @@ function tickSchedules() {
   if (!db.schedules.length) return;
   const now = new Date();
   for (const d of db.devices) {
+    if (d.status === '停用') continue; // 停用设备不参与定时排期
     if (d.manualUntil && d.manualUntil > now.getTime()) continue; // 手动推送覆盖期内不自动切换
     const hit = desiredPlaylistFor(d, now);
     // 命中排期 → 切到规则节目；无命中且此前由排期接管 → 恢复兜底节目
@@ -445,7 +450,7 @@ function tickSchedules() {
 }
 // 把推送目标中的分组名展开为设备码；scope 非空时按账号（用户 id）隔离，避免同名分组串台
 function expandTargets(body, scope) {
-  const ok = d => !scope || scope._implicit === true || (scope.platform === true ? false : d.tenantId === scope.id);
+  const ok = d => d.status !== '停用' && (!scope || scope._implicit === true || (scope.platform === true ? false : d.tenantId === scope.id));
   const set = new Set((body.targets || []).filter(c => findDevice(c) && ok(findDevice(c))));
   if (Array.isArray(body.groups) && body.groups.length) {
     const gs = new Set(body.groups.map(x => String(x).trim()));
@@ -508,6 +513,57 @@ const server = http.createServer(async (req, res) => {
       db.devices.unshift(d); save();
       return json(res, { code, secret: crypto.randomBytes(16).toString('hex'), device: d });
     }
+    // 凭设备 APP 生成的唯一永久设备码注册（后台新增设备）
+    if (p === '/api/device/register' && req.method === 'POST') {
+      const body = await readBody(req);
+      const code = normalizeCode(body.code);
+      if (!/^[A-Z0-9-]{4,32}$/.test(code)) return json(res, { error: '设备码格式不正确（4~32 位字母、数字或连字符）' }, 400);
+      if (findDevice(code)) return json(res, { error: '设备码已注册：' + code }, 409);
+      if (CUR && !ext.canAddDevice(CUR)) return json(res, ext.quotaErr(CUR, 'device'), 403);
+      const ownPl = ext.scopeList(CUR, db.playlists)[0];
+      const d = {
+        code, name: String(body.name || '').trim() || ('设备 ' + code.slice(-4)),
+        group: String(body.group || '').trim() || '未分组',
+        location: String(body.location || '').trim(),
+        ...normalizeScreen(body),
+        ...(CUR ? { tenantId: ext.scopeOf(CUR) } : {}),
+        status: '离线', playlistId: ownPl?.id || null, version: 0, seq: 0,
+        lastHeartbeat: 0, pending: null,
+        fallbackPlaylistId: body.fallbackPlaylistId || '', manualOverrideMin: Math.min(1440, Math.max(0, Number(body.manualOverrideMin) || 0))
+      };
+      db.devices.unshift(d); save();
+      return json(res, { ok: true, device: d });
+    }
+    // 删除设备
+    if (p === '/api/device/delete' && req.method === 'POST') {
+      const body = await readBody(req);
+      const d = findDevice(body.code);
+      if (!d) return json(res, { ok: false, reason: 'unknown device' }, 404);
+      if (!ext.owns(CUR, d)) return json(res, ext.quotaErr(CUR, 'own'), 403);
+      db.devices = db.devices.filter(x => x.code !== body.code);
+      (db.schedules || []).forEach(s => { if (Array.isArray(s.targets)) s.targets = s.targets.filter(c => c !== body.code); });
+      save();
+      broadcast(body.code, { type: 'REMOVED', code: body.code });
+      return json(res, { ok: true });
+    }
+    // 停用 / 启用设备
+    if (p === '/api/device/status' && req.method === 'POST') {
+      const body = await readBody(req);
+      const d = findDevice(body.code);
+      if (!d) return json(res, { ok: false, reason: 'unknown device' }, 404);
+      if (!ext.owns(CUR, d)) return json(res, ext.quotaErr(CUR, 'own'), 403);
+      const disabled = body.disabled === true || body.status === '停用';
+      if (disabled) {
+        d.status = '停用';
+        d.pending = null;
+      } else {
+        d.status = '离线';
+        d.lastHeartbeat = Date.now();
+      }
+      save();
+      broadcast(d.code, { type: disabled ? 'DISABLED' : 'ENABLED', code: d.code });
+      return json(res, { ok: true, device: d });
+    }
     if (p === '/api/device/update' && req.method === 'POST') {
       const body = await readBody(req);
       const d = findDevice(body.code);
@@ -545,6 +601,7 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req);
       const d = findDevice(body.code);
       if (!d) return json(res, { ok: false, reason: 'unknown device' }, 404);
+      if (d.status === '停用') return json(res, { ok: true, disabled: true, serverTime: Date.now() });
       d.lastHeartbeat = Date.now();
       if (d.status === '待绑定' || d.status === '离线') { const was = d.status; d.status = '在线'; ext.emitHook('device.online', { code: d.code, name: d.name, prev: was }); }
       save();

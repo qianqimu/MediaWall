@@ -26,7 +26,7 @@ Windows 可直接双击 `start.bat`。
 
 - 管理后台：http://localhost:8787/admin
 - 大屏（演示设备）：http://localhost:8787/screen?code=MW-7K3P-9Q2M
-- 新设备：直接打开 http://localhost:8787/screen 会自动申领设备码并进入待绑定状态
+- 新设备：设备 APP 首次启动自动生成唯一永久设备码并显示在首页；在管理后台「设备管理 → 新增设备」填入该设备码完成注册
 
 端口可改：`PORT=9000 node server.js`
 

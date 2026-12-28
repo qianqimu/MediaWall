@@ -206,7 +206,7 @@ module.exports = function createExtensions(ctx) {
     if (p.startsWith('/api/playlists') || p.startsWith('/api/templates')) return 'playlists';
     if (p === '/api/push') return 'push';
     if (p === '/api/device/urgent' || p.startsWith('/api/device/control')) return 'push';
-    if (p === '/api/device/activate' || p === '/api/device/update' || p === '/api/device/bind' || p === '/api/device/command' || p === '/api/device/power-schedule') return 'devices';
+    if (p === '/api/device/activate' || p === '/api/device/register' || p === '/api/device/delete' || p === '/api/device/status' || p === '/api/device/update' || p === '/api/device/bind' || p === '/api/device/command' || p === '/api/device/power-schedule') return 'devices';
     return null;
   }
   // 平台管理员不做素材库/节目/设备等业务操作，仅审核账号与分配类型
